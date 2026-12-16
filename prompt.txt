@@ -1,0 +1,3 @@
+Olá, por favor, gere uma versão paralelizada nesse código de simulação de ondas 2d utilizando o protocoplo MPI.
+
+Model: Gemini Hydrogen 4
