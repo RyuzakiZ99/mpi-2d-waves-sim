@@ -2,6 +2,8 @@
 #
 #   make          compila todas as versões cujo código já existe em src/
 #   make visual   sequencial com a animação no terminal (-DVISUAL)
+#   make valida   compila e confere as versões MPI contra o sequencial
+#   make perfil   biblioteca de perfil de MPI (ver scripts/perfil_mpi.c)
 #   make clean    apaga os binários de exe/
 #
 # Todas as versões usam as mesmas flags, para a comparação ser justa.
@@ -29,11 +31,16 @@ ifneq ($(wildcard $(MPI_OPT)),)
   ALVOS += $(EXE)/mpi_opt
 endif
 
-.PHONY: all visual clean
+.PHONY: all visual valida perfil clean
 
 all: $(ALVOS)
 
 visual: $(EXE)/seq_visual
+
+valida: all
+	scripts/valida.sh $(filter-out $(EXE)/seq,$(ALVOS))
+
+perfil: $(EXE)/libperfil_mpi.so
 
 $(EXE)/seq: $(SEQ) | $(EXE)
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
@@ -47,8 +54,12 @@ $(EXE)/mpi_ia: $(MPI_IA) | $(EXE)
 $(EXE)/mpi_opt: $(MPI_OPT) | $(EXE)
 	$(MPICC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
+# Sem -march=native: só mede o tempo das chamadas MPI, não faz contas.
+$(EXE)/libperfil_mpi.so: scripts/perfil_mpi.c | $(EXE)
+	$(MPICC) -shared -fPIC -O2 -Wall -Wextra -o $@ $<
+
 $(EXE):
 	mkdir -p $@
 
 clean:
-	rm -f $(EXE)/seq $(EXE)/seq_visual $(EXE)/mpi_ia $(EXE)/mpi_opt
+	rm -f $(EXE)/seq $(EXE)/seq_visual $(EXE)/mpi_ia $(EXE)/mpi_opt $(EXE)/libperfil_mpi.so

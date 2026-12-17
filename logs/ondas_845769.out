@@ -1,0 +1,13 @@
+mkdir -p exe/job_845769
+gcc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_845769/seq src/seq_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_845769/mpi_ia src/mpi_ia_2d_waves_sim.c -lm
+8 execuções: 4 configurações x 2 repetições, em 2 nó(s): hype3 hype5
+[1/8] mpi_ia  N=1024  P=40  bind=none   rep=1: 0.211213 s
+[2/8] mpi_ia  N=1024  P=20  bind=none   rep=1: 0.207088 s
+[3/8] mpi_ia  N=4096  P=20  bind=none   rep=1: 4.482984 s
+[4/8] mpi_ia  N=4096  P=40  bind=none   rep=1: 2.757925 s
+[5/8] mpi_ia  N=4096  P=20  bind=none   rep=2: 4.024645 s
+[6/8] mpi_ia  N=1024  P=40  bind=none   rep=2: 0.208526 s
+[7/8] mpi_ia  N=1024  P=20  bind=none   rep=2: 0.200764 s
+[8/8] mpi_ia  N=4096  P=40  bind=none   rep=2: 3.613649 s
+Fim: 8 de 8 execuções gravadas em dados/ondas_2nos_845769.csv

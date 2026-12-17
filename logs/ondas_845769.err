@@ -1,0 +1,88 @@
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:977323] 39 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:977323] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:977481] 19 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:977481] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:977589] 19 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:977589] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:977697] 39 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:977697] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:977859] 19 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:977859] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:977967] 39 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:977967] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:978125] 19 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:978125] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
+--------------------------------------------------------------------------
+WARNING: There is at least non-excluded one OpenFabrics device found,
+but there are no active ports detected (or Open MPI was unable to use
+them).  This is most certainly not what you wanted.  Check your
+cables, subnet manager configuration, etc.  The openib BTL will be
+ignored for this job.
+
+  Local host: hype5
+--------------------------------------------------------------------------
+[hype3:978233] 39 more processes have sent help message help-mpi-btl-openib.txt / no active ports found
+[hype3:978233] Set MCA parameter "orte_base_help_aggregate" to 0 to see all help / error messages
