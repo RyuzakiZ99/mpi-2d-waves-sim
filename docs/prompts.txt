@@ -1,0 +1,271 @@
+==============================================================================
+PROMPTS USADOS PARA GERAR A VERSÃO PARALELA POR IA
+Trabalho 3 - Programação Paralela com MPI
+==============================================================================
+
+Ferramenta:     Gemini Hydrogen 4
+Interface:      Web
+Data:           16/12/2026
+Código gerado:  src/mpi_ia_2d_waves_sim.c (salvo sem alterações)
+
+
+------------------------------------------------------------------------------
+1. PROMPT ENVIADO (texto integral, com o código sequencial colado no fim)
+------------------------------------------------------------------------------
+
+--- início do prompt ---
+Preciso de uma implementação paralela de alto desempenho, usando MPI, do código sequencial de simulação de ondas 2D que está no final desta mensagem. O objetivo é o menor tempo de execução possível e boa escalabilidade com o número de processos, em um único nó e em vários nós de um cluster (nós de 20 núcleos, com comunicação TCP entre eles).
+
+O código resolve a equação da onda em uma malha N x N por diferenças finitas (stencil de 5 pontos, bordas fixas em zero, pulso inicial no centro). O cabeçalho do arquivo descreve o contrato de entrada e saída, que deve ser mantido.
+
+## Como o código será compilado e executado
+
+    mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/mpi_ia src/mpi_ia_2d_waves_sim.c -lm
+    mpirun -np P ./exe/mpi_ia N PASSOS [arquivo_malha]
+
+Nos testes: N = 1024, 2048, 4096 e 8192, PASSOS = 1000, e P de 1 a 80 processos, em um nó e em vários nós.
+
+## Regras
+
+1. Mesma interface do sequencial: mesmos argumentos, valores padrão e validações. Deve funcionar para qualquer N >= 3 e qualquer P, inclusive com N não divisível por P e com P = 1.
+2. Mesmo resultado: mesma condição inicial, mesmas bordas e mesma fórmula de atualização. A malha final será comparada célula a célula com a do sequencial (tolerância relativa de 1e-12).
+3. Todas as células internas devem ser calculadas em todos os passos, sem pular regiões em zero nem tirar proveito da condição inicial específica.
+4. Só o rank 0 imprime, e só a linha CSV: mpi_ia,N,passos,P,tempo_s,soma,soma_abs
+5. tempo_s: MPI_Barrier logo antes do laço de tempo; cada processo mede só o laço com MPI_Wtime; vale o maior tempo entre os processos.
+6. Se arquivo_malha for informado, gravar a malha final global inteira no mesmo formato do sequencial (N*N doubles, ordem por linhas).
+7. Paralelização apenas com MPI, um processo por núcleo: sem OpenMP, threads ou GPU.
+8. Compilar sem avisos com o comando acima.
+
+## O que entregar
+
+- Uma explicação curta da estratégia de paralelização e das decisões tomadas.
+- Um único arquivo C completo, mpi_ia_2d_waves_sim.c, comentado em português.
+
+## Código sequencial
+
+/*
+ * Simulação da equação da onda 2D por diferenças finitas: versão sequencial.
+ *
+ * É a referência de desempenho e de corretude do trabalho. As versões MPI
+ * seguem o mesmo contrato de entrada e saída:
+ *
+ *   Uso:   ./seq [N] [PASSOS] [arquivo_malha]
+ *            N              tamanho da malha N x N (padrão 40, mínimo 3)
+ *            PASSOS         iterações no tempo (padrão 300)
+ *            arquivo_malha  opcional: grava a malha final em binário,
+ *                           N*N doubles nativos, ordem por linhas
+ *
+ *   Saída: uma linha CSV no stdout, com as colunas
+ *            versao,N,passos,np,tempo_s,soma,soma_abs
+ *          tempo_s mede só o laço de tempo (sem alocação, sem verificação);
+ *          soma e soma_abs são Σu e Σ|u| da malha final, para conferência
+ *          rápida. A comparação exata entre versões usa arquivo_malha.
+ *
+ * Compilado com -DVISUAL, desenha a malha no terminal a cada 2 passos, como
+ * a versão original. Nesse modo o tempo medido inclui as pausas e não vale
+ * como medida de desempenho.
+ */
+
+#include <limits.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#ifdef VISUAL
+#include <unistd.h>
+#endif
+
+#define N_PADRAO      40
+#define PASSOS_PADRAO 300
+#define AMORTECIMENTO 0.995 // Fator de dissipação de energia (1.0 = sem perda)
+
+static double agora(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+
+static int ler_inteiro(const char *texto, const char *nome, long minimo, long maximo) {
+    char *fim;
+    long valor = strtol(texto, &fim, 10);
+    if (*texto == '\0' || *fim != '\0' || valor < minimo || valor > maximo) {
+        fprintf(stderr, "%s inválido: '%s' (aceito de %ld a %ld)\n", nome, texto, minimo, maximo);
+        exit(EXIT_FAILURE);
+    }
+    return (int)valor;
+}
+
+#ifdef VISUAL
+static void desenha(int n, double u[n][n], int t, int passos) {
+    printf("\033[H"); // Move o cursor para o topo esquerdo (evita piscar a tela)
+    printf("Passo: %d/%d\n", t, passos);
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            double val = u[i][j];
+            if (val > 0.5)       printf("@@"); // Crista alta
+            else if (val > 0.1)  printf("++"); // Crista média
+            else if (val > 0.02) printf(".."); // Crista baixa
+            else if (val < -0.5) printf("##"); // Vale fundo
+            else if (val < -0.1) printf("--"); // Vale médio
+            else if (val < -0.02)printf("  "); // Vale raso
+            else                 printf("  "); // Repouso
+        }
+        printf("\n");
+    }
+    usleep(40000); // Pausa de 40ms para animação fluida
+}
+#endif
+
+int main(int argc, char **argv) {
+    if (argc > 4) {
+        fprintf(stderr, "Uso: %s [N] [PASSOS] [arquivo_malha]\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+    int n      = argc > 1 ? ler_inteiro(argv[1], "N", 3, 100000) : N_PADRAO;
+    int passos = argc > 2 ? ler_inteiro(argv[2], "PASSOS", 1, INT_MAX) : PASSOS_PADRAO;
+    const char *arquivo_malha = argc > 3 ? argv[3] : NULL;
+
+    // Três malhas no heap (a pilha não comporta N grande): futuro (u_prox),
+    // atual (u) e passado (u_ant). calloc zera tudo, inclusive as bordas,
+    // que nunca são escritas e por isso ficam fixas em 0.
+    double (*u_prox)[n] = calloc(n, sizeof *u_prox);
+    double (*u)[n]      = calloc(n, sizeof *u);
+    double (*u_ant)[n]  = calloc(n, sizeof *u_ant);
+    if (!u_prox || !u || !u_ant) {
+        fprintf(stderr, "Sem memória para N = %d\n", n);
+        return EXIT_FAILURE;
+    }
+
+    // Parâmetro de estabilidade (Número de Courant: C = c * dt / dx)
+    // Para estabilidade em 2D, C deve ser <= 1 / sqrt(2) (~0.707)
+    double C = 0.5;
+    double C2 = C * C;
+
+    // Condição inicial: uma perturbação (pulso) no centro da malha
+    int centro = n / 2;
+    u[centro][centro] = 10.0;
+    u_ant[centro][centro] = 10.0;
+
+#ifdef VISUAL
+    printf("\033[2J"); // Limpa o terminal antes de iniciar
+#endif
+
+    double inicio = agora();
+
+    for (int t = 0; t < passos; t++) {
+        // 1. Calcula o próximo passo no tempo (ignora as bordas para mantê-las fixas em 0)
+        for (int i = 1; i < n - 1; i++) {
+            for (int j = 1; j < n - 1; j++) {
+                // Laplaciano discreto em 2D
+                double laplaciano = u[i+1][j] + u[i-1][j] + u[i][j+1] + u[i][j-1] - 4.0 * u[i][j];
+
+                // Equação de atualização da onda
+                u_prox[i][j] = (2.0 * u[i][j] - u_ant[i][j] + C2 * laplaciano) * AMORTECIMENTO;
+            }
+        }
+
+#ifdef VISUAL
+        // 2. Renderiza a malha no terminal a cada 2 passos
+        if (t % 2 == 0) desenha(n, u, t, passos);
+#endif
+
+        // 3. Avança no tempo trocando os ponteiros, sem copiar as malhas.
+        // O buffer que era u_ant vira o novo u_prox e é sobrescrito no
+        // próximo passo; só o seu interior é escrito, e as bordas seguem 0.
+        double (*tmp)[n] = u_ant;
+        u_ant  = u;
+        u      = u_prox;
+        u_prox = tmp;
+    }
+
+    double tempo = agora() - inicio;
+
+    // Conferência, fora da medição de tempo
+    double soma = 0.0, soma_abs = 0.0;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            soma     += u[i][j];
+            soma_abs += fabs(u[i][j]);
+        }
+    }
+
+    if (arquivo_malha) {
+        FILE *f = fopen(arquivo_malha, "wb");
+        size_t total = (size_t)n * n;
+        if (!f || fwrite(u, sizeof(double), total, f) != total || fclose(f) != 0) {
+            fprintf(stderr, "Erro ao gravar a malha em '%s'\n", arquivo_malha);
+            return EXIT_FAILURE;
+        }
+    }
+
+    printf("seq,%d,%d,1,%.6f,%.17g,%.17g\n", n, passos, tempo, soma, soma_abs);
+
+    free(u_prox);
+    free(u);
+    free(u_ant);
+    return EXIT_SUCCESS;
+}
+--- fim do prompt ---
+
+
+------------------------------------------------------------------------------
+2. RESPOSTA DA IA: EXPLICAÇÃO DA ESTRATÉGIA
+------------------------------------------------------------------------------
+
+(Copiada da interface web. Só as quebras de linha e a numeração dos tópicos
+foram refeitas, porque a cópia juntou tudo em uma linha; o texto é o mesmo.)
+
+Estratégia de Paralelização e Decisões de Projeto
+
+Para obter o menor tempo de execução e a melhor escalabilidade possível em nós
+de 20 núcleos conectados via TCP, a implementação adota as seguintes decisões
+arquiteturais:
+
+1. Decomposição de Domínio 1D em Faixas Horizontais (Row-wise Block
+   Decomposition):
+   - A malha $N \times N$ é dividida apenas ao longo das linhas (i). Como C
+     armazena matrizes em row-major order, as linhas de fronteira (halo) são
+     contíguas na memória. Isso elimina completamente o custo de
+     empacotamento/desempacotamento (pack/unpack ou MPI_Type_vector)
+     necessário em uma decomposição 2D.
+   - Em clusters TCP (alta latência), cada processo comunica-se com no máximo
+     2 vizinhos (acima e abaixo) por passo de tempo, em vez de 4 vizinhos em
+     2D.
+   - As linhas internas (1 a N-2) são distribuídas de forma balanceada entre
+     os $P$ processos (diferença máxima de 1 linha por processo), e a borda
+     global (0 e N-1) permanece fixa em zero. Caso $P > N-2$ (por exemplo,
+     $N=3, P=4$), os processos excedentes recebem 0 linhas locais e não
+     participam do cálculo, garantindo funcionamento correto para qualquer $N
+     \ge 3$ e qualquer $P \ge 1$.
+
+2. Sobreposição de Comunicação e Computação (Non-blocking MPI + Halo Hiding):
+   - Em cada passo, disparam-se primeiro as trocas de halo assíncronas
+     (MPI_Irecv e MPI_Isend) para as linhas de fronteira.
+   - Enquanto as mensagens trafegam pela rede TCP (ou memória compartilhada no
+     mesmo nó), cada processo calcula imediatamente o interior da sua faixa
+     local (linhas que não dependem das linhas fantasmas).
+   - Em seguida, chama-se MPI_Waitall para garantir a chegada dos halos e
+     computam-se apenas as duas linhas de fronteira (1 e local_rows).
+   - Em P = 1, o caminho de comunicação MPI é completamente ignorado.
+
+3. Otimizações de Memória e Vetorização:
+   - As malhas locais utilizam 1D flat arrays com ponteiros __restrict__ e
+     alinhamento de 64 bytes (posix_memalign), permitindo ao compilador (-O3
+     -march=native) gerar instruções SIMD (AVX/AVX2) de forma segura e sem
+     aliasing.
+   - As duas colunas de borda lateral (j = 0 e j = N-1) ficam sempre em zero;
+     apenas o laço interno j = 1 .. N-2 é atualizado.
+   - A troca dos passos de tempo (u_ant, u, u_prox) é feita apenas por rotação
+     de ponteiros, sem cópia de dados.
+
+4. Coleta da Malha Global e I/O:
+   - Para a conferência rápida, soma e soma_abs são reduzidas com
+     MPI_Reduce(..., MPI_SUM, 0, ...).
+   - Para gravar arquivo_malha, utiliza-se MPI_Gatherv para o rank 0 (que
+     escreve a malha completa em binário com as bordas zeradas em 0 e N-1),
+     preservando exatamente o formato N*N doubles em ordem por linhas do
+     sequencial.
+
+Código Completo:
+
+O código C que acompanhou esta resposta está em src/mpi_ia_2d_waves_sim.c.
