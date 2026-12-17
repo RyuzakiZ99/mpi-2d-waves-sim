@@ -1,0 +1,144 @@
+# Ambiente do job 845969, 2026-12-17T12:43:11-03:00
+nós: hype2 hype3
+
+## Configuração
+VERSOES=mpi_ia
+TAMANHOS=1024 2048 4096 8192
+PASSOS=1000
+REPS=2
+PROCS=20 40
+BINDS=socket
+LIMITE=1800
+PERFIL=1
+MPI_REDE=--mca btl ^openib --mca oob_tcp_if_include 192.168.30.0/24 --mca btl_tcp_if_include 192.168.30.0/24 --mca btl_base_warn_component_unused 0
+
+## Fontes (md5)
+d85b341ce55f3ceafa57a2f613423b94  src/mpi_ia_2d_waves_sim.c
+61370085edeba138be34513fe2db5e36  src/seq_2d_waves_sim.c
+
+## Compilação
+CFLAGS = -O3 -march=native -std=gnu11 -Wall -Wextra
+LDLIBS = -lm
+gcc (Debian 12.2.0-14+deb12u1) 12.2.0
+gcc (Debian 12.2.0-14+deb12u1) 12.2.0
+mpirun (Open MPI) 4.1.4
+
+## Job
+JobId=845969 JobName=diag
+   UserId=jvzanatta(2287) GroupId=members(501) MCS_label=N/A
+   Priority=16129 Nice=0 Account=gppd QOS=normal
+   JobState=RUNNING Reason=None Dependency=(null)
+   Requeue=1 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0
+   RunTime=00:00:03 TimeLimit=00:20:00 TimeMin=N/A
+   SubmitTime=2026-12-17T12:41:54 EligibleTime=2026-12-17T12:41:54
+   AccrueTime=2026-12-17T12:41:54
+   StartTime=2026-12-17T12:43:08 EndTime=2026-12-17T13:03:08 Deadline=N/A
+   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-12-17T12:43:08 Scheduler=Main
+   Partition=hype AllocNode:Sid=gppd-hpc:4007490
+   ReqNodeList=(null) ExcNodeList=(null)
+   NodeList=hype[2-3]
+   BatchHost=hype2
+   NumNodes=2 NumCPUs=80 NumTasks=40 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=40,mem=249G,node=2,billing=40
+   AllocTRES=cpu=80,node=2,billing=80
+   Socks/Node=* NtasksPerN:B:S:C=20:0:*:* CoreSpec=*
+   MinCPUsNode=20 MinMemoryNode=0 MinTmpDiskNode=0
+   Features=(null) DelayBoot=00:00:00
+   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)
+   Command=/home/users/jvzanatta/prog_par/mpi-2d-waves-sim/slurm/experimentos.slurm
+   WorkDir=/home/users/jvzanatta/prog_par/mpi-2d-waves-sim
+   StdErr=/home/users/jvzanatta/prog_par/mpi-2d-waves-sim/logs/diag_845969.err
+   StdIn=/dev/null
+   StdOut=/home/users/jvzanatta/prog_par/mpi-2d-waves-sim/logs/diag_845969.out
+   Power=
+   
+
+
+## CPU do nó hype2
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           46 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  40
+On-line CPU(s) list:                     0-39
+Vendor ID:                               GenuineIntel
+Model name:                              Intel(R) Xeon(R) CPU E5-2650 v3 @ 2.30GHz
+CPU family:                              6
+Model:                                   63
+Thread(s) per core:                      2
+Core(s) per socket:                      10
+Socket(s):                               2
+Stepping:                                2
+Frequency boost:                         enabled
+CPU(s) scaling MHz:                      99%
+CPU max MHz:                             2301.0000
+CPU min MHz:                             1200.0000
+BogoMIPS:                                4589.31
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid dca sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm cpuid_fault epb invpcid_single pti intel_ppin ssbd ibrs ibpb stibp tpr_shadow vnmi flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm xsaveopt cqm_llc cqm_occup_llc dtherm ida arat pln pts md_clear flush_l1d ibpb_exit_to_user
+Virtualization:                          VT-x
+L1d cache:                               640 KiB (20 instances)
+L1i cache:                               640 KiB (20 instances)
+L2 cache:                                5 MiB (20 instances)
+L3 cache:                                50 MiB (2 instances)
+NUMA node(s):                            2
+NUMA node0 CPU(s):                       0-9,20-29
+NUMA node1 CPU(s):                       10-19,30-39
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             KVM: Mitigation: VMX disabled
+Vulnerability L1tf:                      Mitigation; PTE Inversion; VMX conditional cache flushes, SMT vulnerable
+Vulnerability Mds:                       Mitigation; Clear CPU buffers; SMT vulnerable
+Vulnerability Meltdown:                  Mitigation; PTI
+Vulnerability Mmio stale data:           Mitigation; Clear CPU buffers; SMT vulnerable
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Not affected
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP conditional; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Not affected
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Mitigation; IBPB before exit to userspace
+
+## Posição dos processos: bind=socket, P=40
+[hype2:2403846] MCW rank 11 bound to socket 1[core 15[hwt 0-1]]: [../../../../../../../../../..][../../../../../BB/../../../..]
+[hype2:2403846] MCW rank 12 bound to socket 0[core 6[hwt 0-1]]: [../../../../../../BB/../../..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 13 bound to socket 1[core 16[hwt 0-1]]: [../../../../../../../../../..][../../../../../../BB/../../..]
+[hype2:2403846] MCW rank 14 bound to socket 0[core 7[hwt 0-1]]: [../../../../../../../BB/../..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 15 bound to socket 1[core 17[hwt 0-1]]: [../../../../../../../../../..][../../../../../../../BB/../..]
+[hype2:2403846] MCW rank 16 bound to socket 0[core 8[hwt 0-1]]: [../../../../../../../../BB/..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 17 bound to socket 1[core 18[hwt 0-1]]: [../../../../../../../../../..][../../../../../../../../BB/..]
+[hype2:2403846] MCW rank 18 bound to socket 0[core 9[hwt 0-1]]: [../../../../../../../../../BB][../../../../../../../../../..]
+[hype2:2403846] MCW rank 19 bound to socket 1[core 19[hwt 0-1]]: [../../../../../../../../../..][../../../../../../../../../BB]
+[hype2:2403846] MCW rank 0 bound to socket 0[core 0[hwt 0-1]]: [BB/../../../../../../../../..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 1 bound to socket 1[core 10[hwt 0-1]]: [../../../../../../../../../..][BB/../../../../../../../../..]
+[hype2:2403846] MCW rank 2 bound to socket 0[core 1[hwt 0-1]]: [../BB/../../../../../../../..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 3 bound to socket 1[core 11[hwt 0-1]]: [../../../../../../../../../..][../BB/../../../../../../../..]
+[hype2:2403846] MCW rank 4 bound to socket 0[core 2[hwt 0-1]]: [../../BB/../../../../../../..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 5 bound to socket 1[core 12[hwt 0-1]]: [../../../../../../../../../..][../../BB/../../../../../../..]
+[hype2:2403846] MCW rank 6 bound to socket 0[core 3[hwt 0-1]]: [../../../BB/../../../../../..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 7 bound to socket 1[core 13[hwt 0-1]]: [../../../../../../../../../..][../../../BB/../../../../../..]
+[hype2:2403846] MCW rank 8 bound to socket 0[core 4[hwt 0-1]]: [../../../../BB/../../../../..][../../../../../../../../../..]
+[hype2:2403846] MCW rank 9 bound to socket 1[core 14[hwt 0-1]]: [../../../../../../../../../..][../../../../BB/../../../../..]
+[hype2:2403846] MCW rank 10 bound to socket 0[core 5[hwt 0-1]]: [../../../../../BB/../../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 20 bound to socket 0[core 0[hwt 0-1]]: [BB/../../../../../../../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 21 bound to socket 1[core 10[hwt 0-1]]: [../../../../../../../../../..][BB/../../../../../../../../..]
+[hype3:1784465] MCW rank 22 bound to socket 0[core 1[hwt 0-1]]: [../BB/../../../../../../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 23 bound to socket 1[core 11[hwt 0-1]]: [../../../../../../../../../..][../BB/../../../../../../../..]
+[hype3:1784465] MCW rank 24 bound to socket 0[core 2[hwt 0-1]]: [../../BB/../../../../../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 25 bound to socket 1[core 12[hwt 0-1]]: [../../../../../../../../../..][../../BB/../../../../../../..]
+[hype3:1784465] MCW rank 26 bound to socket 0[core 3[hwt 0-1]]: [../../../BB/../../../../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 27 bound to socket 1[core 13[hwt 0-1]]: [../../../../../../../../../..][../../../BB/../../../../../..]
+[hype3:1784465] MCW rank 28 bound to socket 0[core 4[hwt 0-1]]: [../../../../BB/../../../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 29 bound to socket 1[core 14[hwt 0-1]]: [../../../../../../../../../..][../../../../BB/../../../../..]
+[hype3:1784465] MCW rank 30 bound to socket 0[core 5[hwt 0-1]]: [../../../../../BB/../../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 31 bound to socket 1[core 15[hwt 0-1]]: [../../../../../../../../../..][../../../../../BB/../../../..]
+[hype3:1784465] MCW rank 32 bound to socket 0[core 6[hwt 0-1]]: [../../../../../../BB/../../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 33 bound to socket 1[core 16[hwt 0-1]]: [../../../../../../../../../..][../../../../../../BB/../../..]
+[hype3:1784465] MCW rank 34 bound to socket 0[core 7[hwt 0-1]]: [../../../../../../../BB/../..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 35 bound to socket 1[core 17[hwt 0-1]]: [../../../../../../../../../..][../../../../../../../BB/../..]
+[hype3:1784465] MCW rank 36 bound to socket 0[core 8[hwt 0-1]]: [../../../../../../../../BB/..][../../../../../../../../../..]
+[hype3:1784465] MCW rank 37 bound to socket 1[core 18[hwt 0-1]]: [../../../../../../../../../..][../../../../../../../../BB/..]
+[hype3:1784465] MCW rank 38 bound to socket 0[core 9[hwt 0-1]]: [../../../../../../../../../BB][../../../../../../../../../..]
+[hype3:1784465] MCW rank 39 bound to socket 1[core 19[hwt 0-1]]: [../../../../../../../../../..][../../../../../../../../../BB]

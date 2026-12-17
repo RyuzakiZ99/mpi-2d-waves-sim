@@ -1,0 +1,62 @@
+mkdir -p exe/job_845968
+gcc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_845968/seq src/seq_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_845968/mpi_ia src/mpi_ia_2d_waves_sim.c -lm
+mpicc -shared -fPIC -O2 -Wall -Wextra -o exe/job_845968/libperfil_mpi.so scripts/perfil_mpi.c
+56 execuções: 28 configurações x 2 repetições, em 1 nó(s): hype5
+[1/56] mpi_ia  N=4096  P=20  bind=socket rep=1: 5.062670 s
+[2/56] mpi_ia  N=8192  P=4   bind=socket rep=1: 44.792598 s
+[3/56] mpi_ia  N=2048  P=2   bind=socket rep=1: 5.002430 s
+[4/56] mpi_ia  N=8192  P=20  bind=socket rep=1: 20.723992 s
+[5/56] mpi_ia  N=1024  P=2   bind=socket rep=1: 0.668439 s
+[6/56] mpi_ia  N=2048  P=20  bind=socket rep=1: 1.270929 s
+[7/56] seq     N=4096  P=1   bind=-      rep=1: 43.697366 s
+[8/56] mpi_ia  N=1024  P=20  bind=socket rep=1: 0.121957 s
+[9/56] mpi_ia  N=4096  P=4   bind=socket rep=1: 12.071557 s
+[10/56] mpi_ia  N=1024  P=8   bind=socket rep=1: 0.211518 s
+[11/56] mpi_ia  N=8192  P=2   bind=socket rep=1: 88.503918 s
+[12/56] mpi_ia  N=2048  P=8   bind=socket rep=1: 1.653304 s
+[13/56] mpi_ia  N=8192  P=1   bind=socket rep=1: 186.956538 s
+[14/56] mpi_ia  N=1024  P=4   bind=socket rep=1: 0.375156 s
+[15/56] seq     N=1024  P=1   bind=-      rep=1: 1.643392 s
+[16/56] mpi_ia  N=1024  P=16  bind=socket rep=1: 0.125839 s
+[17/56] mpi_ia  N=8192  P=16  bind=socket rep=1: 20.669407 s
+[18/56] mpi_ia  N=4096  P=2   bind=socket rep=1: 19.978938 s
+[19/56] seq     N=8192  P=1   bind=-      rep=1: 188.648966 s
+[20/56] mpi_ia  N=2048  P=1   bind=socket rep=1: 10.626380 s
+[21/56] mpi_ia  N=4096  P=16  bind=socket rep=1: 5.094639 s
+[22/56] seq     N=2048  P=1   bind=-      rep=1: 10.760960 s
+[23/56] mpi_ia  N=4096  P=8   bind=socket rep=1: 6.175837 s
+[24/56] mpi_ia  N=2048  P=4   bind=socket rep=1: 2.714452 s
+[25/56] mpi_ia  N=8192  P=8   bind=socket rep=1: 25.906038 s
+[26/56] mpi_ia  N=2048  P=16  bind=socket rep=1: 1.325152 s
+[27/56] mpi_ia  N=4096  P=1   bind=socket rep=1: 42.199944 s
+[28/56] mpi_ia  N=1024  P=1   bind=socket rep=1: 1.555299 s
+[29/56] mpi_ia  N=8192  P=1   bind=socket rep=2: 186.790715 s
+[30/56] mpi_ia  N=8192  P=4   bind=socket rep=2: 44.034763 s
+[31/56] mpi_ia  N=2048  P=2   bind=socket rep=2: 5.201761 s
+[32/56] seq     N=8192  P=1   bind=-      rep=2: 188.402667 s
+[33/56] mpi_ia  N=1024  P=4   bind=socket rep=2: 0.378848 s
+[34/56] mpi_ia  N=2048  P=20  bind=socket rep=2: 1.287950 s
+[35/56] mpi_ia  N=2048  P=4   bind=socket rep=2: 2.665596 s
+[36/56] mpi_ia  N=1024  P=20  bind=socket rep=2: 0.109661 s
+[37/56] mpi_ia  N=4096  P=4   bind=socket rep=2: 11.849711 s
+[38/56] mpi_ia  N=1024  P=8   bind=socket rep=2: 0.212956 s
+[39/56] seq     N=2048  P=1   bind=-      rep=2: 11.167059 s
+[40/56] mpi_ia  N=2048  P=8   bind=socket rep=2: 1.637989 s
+[41/56] seq     N=1024  P=1   bind=-      rep=2: 1.685319 s
+[42/56] seq     N=4096  P=1   bind=-      rep=2: 41.825849 s
+[43/56] mpi_ia  N=1024  P=1   bind=socket rep=2: 1.650148 s
+[44/56] mpi_ia  N=1024  P=16  bind=socket rep=2: 0.126950 s
+[45/56] mpi_ia  N=8192  P=16  bind=socket rep=2: 20.407327 s
+[46/56] mpi_ia  N=4096  P=2   bind=socket rep=2: 20.234356 s
+[47/56] mpi_ia  N=1024  P=2   bind=socket rep=2: 0.671385 s
+[48/56] mpi_ia  N=2048  P=1   bind=socket rep=2: 10.881420 s
+[49/56] mpi_ia  N=4096  P=16  bind=socket rep=2: 5.019292 s
+[50/56] mpi_ia  N=4096  P=8   bind=socket rep=2: 6.375434 s
+[51/56] mpi_ia  N=8192  P=2   bind=socket rep=2: 87.964444 s
+[52/56] mpi_ia  N=2048  P=16  bind=socket rep=2: 1.296659 s
+[53/56] mpi_ia  N=4096  P=1   bind=socket rep=2: 42.154155 s
+[54/56] mpi_ia  N=8192  P=8   bind=socket rep=2: 25.794513 s
+[55/56] mpi_ia  N=4096  P=20  bind=socket rep=2: 5.116804 s
+[56/56] mpi_ia  N=8192  P=20  bind=socket rep=2: 20.963235 s
+Fim: 56 de 56 execuções gravadas em dados/diag_1nos_845968.csv

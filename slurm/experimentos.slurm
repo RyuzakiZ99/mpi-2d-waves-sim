@@ -11,7 +11,7 @@
 # Experimentos completos. Submeta da raiz do projeto, escolhendo os nós:
 #   sbatch -N 1 slurm/experimentos.slurm    seq e P = 1, 2, 4, 8, 16, 20
 #   sbatch -N 2 slurm/experimentos.slurm    P = 20 (10 por nó) e 40 (20 por nó)
-#   sbatch -N 4 slurm/experimentos.slurm    P = 40 (10 por nó) e 80 (20 por nó)
+#   sbatch -N 3 slurm/experimentos.slurm    P = 30 (10 por nó) e 60 (20 por nó)
 #
 # A configuração vem de variáveis de ambiente (ver scripts/experimentos.sh),
 # que o sbatch repassa ao job. Exemplo de teste curto em 2 nós:

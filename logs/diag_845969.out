@@ -1,0 +1,22 @@
+mkdir -p exe/job_845969
+gcc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_845969/seq src/seq_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_845969/mpi_ia src/mpi_ia_2d_waves_sim.c -lm
+mpicc -shared -fPIC -O2 -Wall -Wextra -o exe/job_845969/libperfil_mpi.so scripts/perfil_mpi.c
+16 execuções: 8 configurações x 2 repetições, em 2 nó(s): hype2 hype3
+[1/16] mpi_ia  N=1024  P=40  bind=socket rep=1: 0.224127 s
+[2/16] mpi_ia  N=8192  P=40  bind=socket rep=1: 10.505161 s
+[3/16] mpi_ia  N=8192  P=20  bind=socket rep=1: 11.895899 s
+[4/16] mpi_ia  N=4096  P=20  bind=socket rep=1: 2.898612 s
+[5/16] mpi_ia  N=2048  P=40  bind=socket rep=1: 0.361218 s
+[6/16] mpi_ia  N=4096  P=40  bind=socket rep=1: 2.579348 s
+[7/16] mpi_ia  N=2048  P=20  bind=socket rep=1: 0.529667 s
+[8/16] mpi_ia  N=1024  P=20  bind=socket rep=1: 0.200296 s
+[9/16] mpi_ia  N=2048  P=20  bind=socket rep=2: 0.507765 s
+[10/16] mpi_ia  N=8192  P=40  bind=socket rep=2: 10.473592 s
+[11/16] mpi_ia  N=8192  P=20  bind=socket rep=2: 12.009125 s
+[12/16] mpi_ia  N=4096  P=20  bind=socket rep=2: 2.884914 s
+[13/16] mpi_ia  N=2048  P=40  bind=socket rep=2: 0.347137 s
+[14/16] mpi_ia  N=4096  P=40  bind=socket rep=2: 2.576338 s
+[15/16] mpi_ia  N=1024  P=20  bind=socket rep=2: 0.219502 s
+[16/16] mpi_ia  N=1024  P=40  bind=socket rep=2: 0.201945 s
+Fim: 16 de 16 execuções gravadas em dados/diag_2nos_845969.csv
