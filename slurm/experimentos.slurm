@@ -8,7 +8,7 @@
 #SBATCH --output=logs/%x_%j.out
 #SBATCH --error=logs/%x_%j.err
 
-# Experimentos completos. Submeta da raiz do projeto, escolhendo os nós:
+# Comando para submeter o job:
 #   sbatch -N 1 slurm/experimentos.slurm    seq e P = 1, 2, 4, 8, 16, 20
 #   sbatch -N 2 slurm/experimentos.slurm    P = 20 (10 por nó) e 40 (20 por nó)
 #   sbatch -N 3 slurm/experimentos.slurm    P = 30 (10 por nó) e 60 (20 por nó)

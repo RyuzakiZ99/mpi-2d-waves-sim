@@ -3,8 +3,8 @@
 # CSV por execução. É chamado pelos scripts em slurm/; não rode no frontend.
 #
 # Configuração por variáveis de ambiente (padrão entre parênteses):
-#   VERSOES   versões a medir ("seq mpi_ia mpi_opt"; as que não existirem
-#             são puladas, e seq só roda em jobs de 1 nó)
+#   VERSOES   versões a medir (seq e todas as mpi_* que têm código em src/;
+#             as que não existirem são puladas, e seq só roda em jobs de 1 nó)
 #   TAMANHOS  valores de N ("1024 2048 4096 8192")
 #   PASSOS    passos de tempo (1000)
 #   REPS      repetições de cada configuração (5)
@@ -35,7 +35,14 @@ mapfile -t NOS < <(scontrol show hostnames "$SLURM_JOB_NODELIST")
 K=${#NOS[@]}
 [ "$K" -ge 1 ] || { echo "Não consegui a lista de nós do job (scontrol)" >&2; exit 1; }
 
-VERSOES="${VERSOES:-seq mpi_ia mpi_opt}"
+if [ -z "${VERSOES:-}" ]; then
+  VERSOES=seq
+  for f in src/mpi_*_2d_waves_sim.c; do
+    [ -e "$f" ] || continue
+    f="${f#src/}"
+    VERSOES+=" ${f%_2d_waves_sim.c}"
+  done
+fi
 TAMANHOS="${TAMANHOS:-1024 2048 4096 8192}"
 PASSOS="${PASSOS:-1000}"
 REPS="${REPS:-5}"

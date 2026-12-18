@@ -1,0 +1,37 @@
+% Gerado por scripts/analise.py a partir de dados/. Não editar à mão.
+
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 2,
+    horizontal sep=1.4cm, vertical sep=1.9cm},
+  base, width=0.5\linewidth, height=5.2cm,
+  xmin=0, xmax=21, ymin=0, ymax=21,
+  xtick={1,2,4,8,16,20},
+  ytick={0,4,8,12,16,20},
+  xlabel={$P$},
+  ylabel={Speedup},
+]
+\nextgroupplot[title={$N = 1024$}, legend to name=legenda-speedup, legend columns=3, legend entries={\ia,\mkum,\mkdois}]
+\addplot[ideal, forget plot] coordinates {(1,1) (20,20)};
+\addplot[ia] coordinates {(1,1.0485) (2,2.4682) (4,4.3615) (8,7.8539) (16,13.0866) (20,14.9631)};
+\addplot[mkum] coordinates {(1,1.4756) (2,2.7494) (4,4.8188) (8,8.5289) (16,13.4194) (20,15.2539)};
+\addplot[mkdois] coordinates {(1,1.4776) (2,2.7775) (4,4.9236) (8,8.7498) (16,14.4299) (20,15.9676)};
+\nextgroupplot[title={$N = 2048$}]
+\addplot[ideal, forget plot] coordinates {(1,1) (20,20)};
+\addplot[ia] coordinates {(1,1.0050) (2,2.1187) (4,4.0483) (8,6.7210) (16,8.3735) (20,8.6213)};
+\addplot[mkum] coordinates {(1,1.1225) (2,2.8631) (4,5.5245) (8,9.7294) (16,13.2096) (20,13.7222)};
+\addplot[mkdois] coordinates {(1,1.2628) (2,2.8697) (4,5.4140) (8,9.4145) (16,12.5211) (20,12.5852)};
+\nextgroupplot[title={$N = 4096$}]
+\addplot[ideal, forget plot] coordinates {(1,1) (20,20)};
+\addplot[ia] coordinates {(1,0.9930) (2,2.1192) (4,3.8014) (8,6.7300) (16,8.3014) (20,8.3017)};
+\addplot[mkum] coordinates {(1,1.3110) (2,2.7535) (4,3.9839) (8,8.7150) (16,10.7698) (20,10.9698)};
+\addplot[mkdois] coordinates {(1,1.2789) (2,2.7670) (4,4.5206) (8,7.7418) (16,10.3553) (20,10.2780)};
+\nextgroupplot[title={$N = 8192$}]
+\addplot[ideal, forget plot] coordinates {(1,1) (20,20)};
+\addplot[ia] coordinates {(1,1.0139) (2,2.1441) (4,4.1920) (8,7.2825) (16,9.0319) (20,8.9155)};
+\addplot[mkum] coordinates {(1,1.3402) (2,2.8441) (4,5.5757) (8,9.6603) (16,11.1897) (20,12.0274)};
+\addplot[mkdois] coordinates {(1,1.3436) (2,2.8261) (4,5.5335) (8,9.4863) (16,10.9245) (20,11.6976)};
+\end{groupplot}
+\end{tikzpicture}
+
+\smallskip
+\ref{legenda-speedup}

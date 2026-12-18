@@ -1,0 +1,39 @@
+mkdir -p exe/job_846051
+gcc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846051/seq src/seq_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846051/mpi_ia src/mpi_ia_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846051/mpi_opt src/mpi_opt_2d_waves_sim.c -lm
+mpicc -shared -fPIC -O2 -Wall -Wextra -o exe/job_846051/libperfil_mpi.so scripts/perfil_mpi.c
+32 execuções: 16 configurações x 2 repetições, em 1 nó(s): hype3
+[1/32] mpi_ia  N=4096  P=8   bind=socket rep=1: 6.301382 s
+[2/32] mpi_ia  N=8192  P=4   bind=socket rep=1: 45.253218 s
+[3/32] mpi_opt N=8192  P=4   bind=socket rep=1: 33.806525 s
+[4/32] mpi_ia  N=4096  P=20  bind=socket rep=1: 5.143869 s
+[5/32] mpi_ia  N=8192  P=8   bind=socket rep=1: 25.840749 s
+[6/32] mpi_opt N=4096  P=8   bind=socket rep=1: 4.855489 s
+[7/32] mpi_ia  N=8192  P=16  bind=socket rep=1: 21.003221 s
+[8/32] mpi_opt N=4096  P=4   bind=socket rep=1: 14.430744 s
+[9/32] mpi_ia  N=4096  P=4   bind=socket rep=1: 12.067728 s
+[10/32] mpi_opt N=8192  P=20  bind=socket rep=1: 15.741824 s
+[11/32] mpi_opt N=4096  P=16  bind=socket rep=1: 3.932065 s
+[12/32] mpi_opt N=4096  P=20  bind=socket rep=1: 3.889772 s
+[13/32] mpi_opt N=8192  P=16  bind=socket rep=1: 15.598427 s
+[14/32] mpi_opt N=8192  P=8   bind=socket rep=1: 19.376648 s
+[15/32] mpi_ia  N=4096  P=16  bind=socket rep=1: 5.133333 s
+[16/32] mpi_ia  N=8192  P=20  bind=socket rep=1: 21.303311 s
+[17/32] mpi_ia  N=4096  P=16  bind=socket rep=2: 5.133466 s
+[18/32] mpi_ia  N=8192  P=4   bind=socket rep=2: 44.349733 s
+[19/32] mpi_opt N=8192  P=4   bind=socket rep=2: 33.578697 s
+[20/32] mpi_ia  N=4096  P=20  bind=socket rep=2: 5.172183 s
+[21/32] mpi_ia  N=8192  P=16  bind=socket rep=2: 21.197471 s
+[22/32] mpi_opt N=4096  P=8   bind=socket rep=2: 4.879918 s
+[23/32] mpi_ia  N=4096  P=8   bind=socket rep=2: 6.244376 s
+[24/32] mpi_opt N=4096  P=4   bind=socket rep=2: 8.206723 s
+[25/32] mpi_opt N=4096  P=16  bind=socket rep=2: 3.985916 s
+[26/32] mpi_opt N=8192  P=20  bind=socket rep=2: 15.777504 s
+[27/32] mpi_ia  N=8192  P=20  bind=socket rep=2: 21.288380 s
+[28/32] mpi_opt N=4096  P=20  bind=socket rep=2: 3.942094 s
+[29/32] mpi_opt N=8192  P=16  bind=socket rep=2: 16.956501 s
+[30/32] mpi_opt N=8192  P=8   bind=socket rep=2: 19.403631 s
+[31/32] mpi_ia  N=4096  P=4   bind=socket rep=2: 10.460046 s
+[32/32] mpi_ia  N=8192  P=8   bind=socket rep=2: 25.472685 s
+Fim: 32 de 32 execuções gravadas em dados/teste_1nos_846051.csv

@@ -269,3 +269,21 @@ arquiteturais:
 Código Completo:
 
 O código C que acompanhou esta resposta está em src/mpi_ia_2d_waves_sim.c.
+
+
+
+Sugestões de melhoria:
+Tráfego de memória. É o gargalo principal com N ≥ 4096.
+Veja a fórmula: u_ant[i][j] é lido numa célula só, justamente a que vai ser escrita naquele passo. Dá para fazer o passo com duas malhas em vez de três, gravando o resultado por cima do valor antigo.
+O tráfego por célula cai de cerca de 32 para 24 bytes por passo. A economia vem da leitura extra que a CPU faz antes de escrever em u_prox.
+Quando a memória satura, a expectativa é até cerca de 25% menos tempo. O resultado continua igual bit a bit, porque a conta é a mesma.
+É a mudança mais simples, eu começaria por ela.
+Mensagens por passo. Pesam com N pequeno e vários nós.
+O piso de 200 µs por passo existe porque as bordas são trocadas a cada passo.
+A técnica é o halo profundo: cada rank guarda k linhas fantasmas de cada vizinho e as troca só a cada k passos. Entre as trocas, ele recalcula por conta própria as linhas da sobreposição.
+O número de mensagens cai k vezes. Em troca, há cálculo repetido, que pesa quando cada rank tem poucas linhas (com N=1024 e P=60 são cerca de 17). Por isso k precisa ser escolhido conforme N/P.
+A regra 3 continua valendo: a versão calcula mais células, não menos.
+Bloqueio temporal. É a técnica avançada.
+Com o halo profundo, cada rank já tem dados para avançar k passos sozinho.
+Se fizer esses k passos em blocos de linhas que cabem no cache, em vez de varrer tudo k vezes, o tráfego com a memória cai bastante (em teoria, até k vezes).
+É o que mais ataca o gargalo, e também o mais difícil de acertar. Fica como última etapa, opcional.

@@ -1,2 +1,14 @@
 # Binários: compilados em cada máquina com -march=native
 exe/
+
+# Arquivos auxiliares do LaTeX (o PDF do relatório fica)
+docs/relatorio/*.aux
+docs/relatorio/*.log
+docs/relatorio/*.fls
+docs/relatorio/*.fdb_latexmk
+docs/relatorio/*.out
+docs/relatorio/*.toc
+docs/relatorio/*.synctex.gz
+
+# Arquivo da entrega (make entrega)
+*.zip

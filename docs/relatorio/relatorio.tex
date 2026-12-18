@@ -1,0 +1,1022 @@
+% Relatório do Trabalho 3: Programação Paralela com MPI.
+%
+% Compilar (na raiz do projeto):  make relatorio
+% ou, nesta pasta:                latexmk -pdf relatorio.tex
+%
+% As tabelas e os gráficos dos experimentos finais são gerados a partir de
+% dados/ e gravados em tabelas/ e figuras/. Enquanto não existem, o PDF mostra
+% um aviso PENDENTE em vermelho no lugar de cada um.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{icomma}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+
+% Gráficos: cada versão tem uma cor e um marcador fixos em todas as figuras.
+% As cores são as três primeiras de uma paleta categórica validada para
+% daltonismo; o marcador garante a leitura também em impressão em cinza.
+\definecolor{corIA}{HTML}{257DE0}
+\definecolor{corMkUm}{HTML}{F47230}
+\definecolor{corMkDois}{HTML}{00B894}
+\definecolor{corRef}{HTML}{7A7A7A}
+\definecolor{corGrade}{HTML}{E4E4E4}
+\pgfplotsset{
+  base/.style={
+    axis line style={corRef}, tick style={corRef},
+    grid=major, major grid style={corGrade, line width=0.4pt},
+    tick label style={font=\footnotesize}, label style={font=\footnotesize},
+    title style={font=\small, yshift=-2pt},
+    legend style={font=\footnotesize, draw=none, column sep=8pt},
+    every axis plot/.append style={line width=1pt},
+  },
+  versao/.style={color=#1, mark options={solid, fill=#1, draw=white, line width=0.4pt}},
+  ia/.style={versao=corIA, mark=*, mark size=2.2pt},
+  mkum/.style={versao=corMkUm, mark=square*, mark size=2.1pt},
+  mkdois/.style={versao=corMkDois, mark=triangle*, mark size=2.8pt},
+  ideal/.style={corRef, dashed, line width=0.8pt, mark=none},
+  referencia/.style={corRef, line width=0.8pt, mark=none},
+  barras de erro/.style={error bars/.cd, y dir=both, y explicit,
+    error bar style={line width=0.8pt, solid}, error mark options={rotate=90, mark size=2pt}},
+}
+\tikzset{
+  separador/.style={corGrade, line width=0.8pt},
+  rotulo grupo/.style={anchor=north, font=\scriptsize, text=corRef, yshift=-1pt},
+}
+
+% Marcas do que ainda falta. Nenhuma deve sobrar na versão entregue.
+\newcommand{\pendente}[1]{\textcolor{red}{\textbf{[PENDENTE: #1]}}}
+\newcommand{\incluirtabela}[2]{%
+  \IfFileExists{tabelas/#1.tex}{\input{tabelas/#1.tex}}{\pendente{#2}}}
+% Os gráficos são gerados por scripts/analise.py como código pgfplots.
+\newcommand{\incluirfigura}[3]{%
+  \IfFileExists{figuras/#1.tex}%
+    {\input{figuras/#1.tex}}%
+    {\fbox{\parbox{\dimexpr#2-2\fboxsep-2\fboxrule\relax}{\centering\vspace{1.5cm}\pendente{#3}\vspace{1.5cm}}}}}
+
+\newcommand{\codigo}[1]{\texttt{#1}}
+\newcommand{\ia}{\codigo{mpi\_ia}}
+\newcommand{\mkum}{\codigo{mpi\_opt\_mk1}}
+\newcommand{\mkdois}{\codigo{mpi\_opt\_mk2}}
+
+\title{Trabalho 3 -- Programação Paralela com MPI\\[4pt]
+  \large Simulação da equação da onda 2D: versão gerada por IA e versão otimizada}
+\author{João Vitório Zanatta -- 00314155\\[2pt]
+  \normalsize Programação Paralela -- 2026/2\\
+  \normalsize Prof.~Dr.~Arthur Francisco Lorenzon}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este relatório compara três implementações de uma simulação da equação da
+onda em duas dimensões por diferenças finitas: a versão sequencial de
+referência, uma versão MPI gerada por IA (Gemini Hydrogen 4) e uma versão MPI
+otimizada. Os experimentos foram feitos na partição Hype do PCAD, com
+1 a 40 processos em um e dois nós (o diagnóstico usou também três nós). O
+diagnóstico da versão da IA mostrou
+que, dentro de um nó, o fator limitante é a banda de memória, e não a
+comunicação: a partir de 16 processos, o nó inteiro sustenta cerca de
+\SI{100}{GB/s}, e o speedup para perto de 9. A otimização principal reduz de
+32 para 24 os bytes trocados com a memória por célula a cada passo, o que deixa
+a versão otimizada cerca de 1,3 vez mais rápida que a da IA nos casos
+limitados por memória, e até 1,59 vez quando a malha fica perto do tamanho da
+cache. Com malhas pequenas em vários nós, o limite é a rede entre os nós, e as
+duas versões empatam. Uma segunda otimização, o halo
+profundo, foi testada e descartada: ela troca menos mensagens, mas dobra o
+volume de dados, e na rede da Hype isso custa mais do que economiza.
+\end{abstract}
+
+% ===========================================================================
+\section{Introdução}
+
+O objetivo do trabalho é paralelizar uma aplicação com MPI e superar o
+desempenho de uma implementação paralela gerada por uma ferramenta de IA. Para
+isso foram produzidas três versões da mesma simulação:
+
+\begin{itemize}
+  \item \textbf{sequencial} (\codigo{seq}): a referência de desempenho e de
+        corretude;
+  \item \textbf{gerada pela IA} (\ia): obtida com a ferramenta Gemini
+        Hydrogen 4 a partir do código sequencial e de um prompt que pede
+        explicitamente uma implementação MPI de alto desempenho;
+  \item \textbf{otimizada} (\mkum): construída a partir da versão da IA,
+        depois de medir onde ela perde tempo.
+\end{itemize}
+
+Uma segunda etapa de otimização (\mkdois) foi implementada e medida, mas não
+compensou; ela é discutida na Seção~\ref{sec:mk2}, junto com o motivo.
+
+A Seção~\ref{sec:aplicacao} descreve a aplicação, e a
+Seção~\ref{sec:metodologia}, o ambiente e a metodologia. A
+Seção~\ref{sec:ia} apresenta a estratégia da IA, e a Seção~\ref{sec:gargalos},
+os gargalos encontrados nela. A Seção~\ref{sec:otimizacoes} descreve as
+otimizações, e as Seções~\ref{sec:resultados} e~\ref{sec:escalabilidade}
+apresentam e discutem os resultados. A Seção~\ref{sec:conclusoes} conclui.
+
+% ===========================================================================
+\section{Aplicação}
+\label{sec:aplicacao}
+
+A aplicação resolve a equação da onda amortecida em uma malha $N \times N$ por
+diferenças finitas. Cada passo de tempo calcula, para toda célula interna,
+\begin{equation}
+  u^{t+1}_{i,j} = \gamma \left( 2\,u^{t}_{i,j} - u^{t-1}_{i,j}
+                  + C^2 \, \Delta u^{t}_{i,j} \right),
+  \qquad
+  \Delta u_{i,j} = u_{i+1,j} + u_{i-1,j} + u_{i,j+1} + u_{i,j-1} - 4\,u_{i,j},
+  \label{eq:atualizacao}
+\end{equation}
+com número de Courant $C = 0{,}5$ e amortecimento $\gamma = 0{,}995$. As
+bordas ficam fixas em zero, e a condição inicial é um pulso de valor 10 no
+centro da malha. O esquema é explícito e de três níveis de tempo
+(\emph{leapfrog}): o passo $t+1$ depende de $u^t$ na vizinhança de 5 pontos e
+de $u^{t-1}$ na própria célula.
+
+\paragraph{Contrato de execução.} Todas as versões recebem os mesmos
+argumentos (\codigo{N}, \codigo{PASSOS} e, opcionalmente, um arquivo para
+gravar a malha final) e imprimem uma única linha CSV com versão, $N$, passos,
+número de processos, tempo e duas somas de conferência ($\sum u$ e
+$\sum |u|$). O tempo mede só o laço de tempo, sem alocação nem verificação.
+Todas as células internas são calculadas em todos os passos: nenhuma versão
+pode pular regiões em que a onda ainda não chegou. Sem essa regra, o resultado
+dependeria da condição inicial escolhida, e não do custo real do método.
+
+\paragraph{Custo por célula.} Cada atualização faz 10 operações de ponto
+flutuante. Com três malhas ($u^{t-1}$, $u^t$ e $u^{t+1}$), cada célula move
+cerca de 32 bytes entre o processador e a memória principal a cada passo:
+\begin{itemize}
+  \item 8 para ler $u^t$: as três linhas vizinhas usadas pelo stencil somam
+        $3 \cdot 8N$ bytes (\SI{192}{KiB} para $N = 8192$) e cabem na cache L2
+        de \SI{256}{KiB}, então cada valor vem da memória uma única vez;
+  \item 8 para ler $u^{t-1}$;
+  \item 16 para escrever $u^{t+1}$: o processador primeiro traz a linha de
+        cache para depois escrevê-la (\emph{write-allocate}) e, mais tarde,
+        devolve-a à memória.
+\end{itemize}
+A intensidade aritmética é, portanto, de cerca de $10/32 \approx 0{,}3$ flop
+por byte. Um nó da Hype tem pico de
+$2 \times 10 \times 2{,}3\,\text{GHz} \times 16 \approx 736$~GFLOP/s em
+precisão dupla e sustenta cerca de \SI{100}{GB/s} de memória
+(Seção~\ref{sec:banda}). O ponto de equilíbrio entre os dois limites fica em
+cerca de 7 flop/byte, muito acima de 0,3. Assim, para malhas que não cabem na
+cache, o desempenho deve ser limitado pela banda de memória, e não pelo cálculo.
+
+\paragraph{Tamanhos de entrada.} A Tabela~\ref{tab:tamanhos} mostra a memória
+ocupada pelas três malhas em cada tamanho usado, comparada com a cache L3 de
+\SI{25}{MiB} por processador. Os quatro tamanhos cobrem desde uma malha que
+cabe quase inteira na cache até uma que ocupa \SI{1,6}{GB}.
+
+\begin{table}[ht]
+  \centering
+  \caption{Memória ocupada pelas três malhas e tempo da versão sequencial
+    (1000 passos, média de 5 execuções).}
+  \label{tab:tamanhos}
+  \begin{tabular}{rrrl}
+    \toprule
+    $N$ & 3 malhas & Tempo seq. & Relação com a cache L3 \\
+    \midrule
+    1024 & 25~MB   &   1,65~s & cabe na L3 de um processador \\
+    2048 & 101~MB  &  11,03~s & cabe na L3 somada de 4 processadores (2 nós) \\
+    4096 & 403~MB  &  42,38~s & não cabe \\
+    8192 & 1,6~GB  & 187,79~s & não cabe \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Ambiente e metodologia}
+\label{sec:metodologia}
+
+\subsection{Ambiente}
+
+Todos os experimentos rodaram na partição Hype do PCAD. Cada nó tem:
+\begin{itemize}
+  \item dois processadores Intel Xeon E5-2650 v3 (Haswell, 10 núcleos cada,
+        \SI{2,3}{GHz}), num total de 20 núcleos físicos;
+  \item \SI{128}{GB} de memória, divididos em dois nós NUMA, um por
+        processador;
+  \item cache L2 de \SI{256}{KiB} por núcleo e L3 de \SI{25}{MiB} por
+        processador.
+\end{itemize}
+Usamos um processo MPI por núcleo físico, sem o segundo \emph{thread} de
+hardware.
+
+\paragraph{Software e rede.}
+\begin{itemize}
+  \item Software: Debian, GCC 12.2.0 e Open MPI 4.1.4.
+  \item Compilação: as três versões usam as mesmas opções
+        (\codigo{-O3 -march=native -std=gnu11}) e são compiladas dentro de
+        cada job, no próprio nó de cálculo.
+  \item Rede: os nós têm placas InfiniBand, mas sem porta ativa. Por isso,
+        toda a comunicação entre nós usa TCP (\codigo{btl tcp}), e dentro do
+        nó usa memória compartilhada.
+  \item Nós: dos cinco nós da partição, o \codigo{hype4} esteve indisponível
+        durante todo o trabalho, e raramente os outros quatro ficavam livres
+        ao mesmo tempo. Por isso, o diagnóstico e os testes usaram 2 e 3 nós,
+        e os experimentos finais com vários nós usam 2 nós: o job final de 3
+        nós ficou na fila da partição e não executou a tempo da entrega.
+\end{itemize}
+
+\subsection{Configurações medidas}
+
+\begin{itemize}
+  \item Tamanhos: $N \in \{1024, 2048, 4096, 8192\}$, sempre com 1000 passos.
+  \item Um nó: $P \in \{1, 2, 4, 8, 16, 20\}$, para todas as versões.
+  \item Dois nós: 10 e 20 processos por nó, ou seja, $P \in \{20, 40\}$. A
+        versão sequencial roda só nos jobs de um nó. O diagnóstico
+        (Seção~\ref{sec:gargalos}) e o teste da etapa 2
+        (Seção~\ref{sec:mk2}) usaram também 3 nós, com 2 repetições.
+  \item Repetições: 5 por configuração. Os tempos são apresentados como média
+        $\pm$ desvio padrão amostral.
+  \item Ordem: todas as versões rodam no mesmo job, com os nós reservados com
+        exclusividade. A ordem das configurações é sorteada a cada repetição
+        (com semente fixa), para que perturbações passageiras do nó não caiam
+        sempre sobre a mesma configuração.
+\end{itemize}
+
+\paragraph{Métricas.}
+\begin{itemize}
+  \item Speedup: $S(P) = T_{\text{seq}} / T(P)$.
+  \item Eficiência: $E(P) = S(P)/P$.
+  \item Ganho da versão otimizada sobre a da IA: $G = T_{\text{IA}} /
+        T_{\text{otim}}$, com o mesmo $N$, $P$ e número de nós.
+\end{itemize}
+O tempo de cada execução MPI é o maior entre os processos, medido com
+\codigo{MPI\_Wtime} a partir de uma barreira logo antes do laço de tempo.
+
+\paragraph{Posição dos processos.} Todas as versões rodam com
+\codigo{-{}-bind-to core -{}-map-by socket}. Assim, cada processo fica preso a um
+núcleo, e os processos são distribuídos alternadamente entre os dois
+processadores. A escolha veio de um experimento piloto
+(Tabela~\ref{tab:bind}):
+\begin{itemize}
+  \item \codigo{map-by core} coloca 4 processos no mesmo processador, que fica
+        com metade da banda de memória do nó;
+  \item sem fixação (\codigo{bind-to none}), o tempo varia até 6\% entre
+        repetições, porque o sistema operacional migra os processos.
+\end{itemize}
+
+\begin{table}[ht]
+  \centering
+  \caption{Piloto: versão da IA com $N = 4096$ e 1000 passos, em um nó (3
+    repetições).}
+  \label{tab:bind}
+  \begin{tabular}{lcc}
+    \toprule
+    Posição dos processos & $P = 4$ & $P = 20$ \\
+    \midrule
+    sem fixação (\codigo{bind-to none})     & 11,27 $\pm$ 0,52~s & 5,61 $\pm$ 0,34~s \\
+    por núcleo (\codigo{map-by core})       & 13,40 $\pm$ 0,63~s & 5,12 $\pm$ 0,01~s \\
+    por processador (\codigo{map-by socket}) & \textbf{10,49 $\pm$ 0,03~s} & \textbf{5,09 $\pm$ 0,03~s} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Corretude}
+
+Um script de validação compara cada versão MPI com a sequencial:
+\begin{itemize}
+  \item tamanhos de $N = 3$ a $N = 1024$;
+  \item de 1 a 8 processos, incluindo casos com mais processos que linhas
+        internas ($P > N - 2$) e com $N$ não divisível por $P$;
+  \item malha final célula a célula, as duas somas de conferência e o formato
+        da saída;
+  \item recusa de argumentos inválidos.
+\end{itemize}
+As versões \ia, \mkum{} e \mkdois{} produzem malhas finais idênticas bit a bit
+à da versão sequencial em todos os casos. A versão \mkdois{} foi testada também
+com profundidades de halo de 1 a 13.
+
+\subsection{Perfil de comunicação}
+\label{sec:perfil}
+
+Para medir onde cada processo gasta o tempo, foi escrita uma pequena
+biblioteca de perfil baseada na interface PMPI do padrão MPI. Ela é carregada
+com \codigo{LD\_PRELOAD}, sem alterar nem recompilar o código medido, e
+intercepta as funções de envio, recepção, espera, barreira e coletivas. A
+janela medida começa na barreira anterior ao laço de tempo e termina na
+primeira operação coletiva depois dele (a redução do tempo), e coincide com o
+tempo do laço que o programa mede. Para cada processo, ela registra:
+\begin{itemize}
+  \item o tempo dentro de MPI, por categoria;
+  \item o tempo de cálculo (janela menos tempo em MPI);
+  \item o número de mensagens e de bytes enviados.
+\end{itemize}
+
+A partir desses dados, usamos duas métricas:
+\begin{itemize}
+  \item \textbf{desbalanceamento}: o maior tempo de cálculo entre os processos
+        dividido pela média;
+  \item \textbf{inflação do cálculo}: a soma dos tempos de cálculo de todos os
+        processos dividida pelo tempo sequencial. Se cada processo fizesse sua
+        parte tão rápido quanto o sequencial, ela seria 1. Valores maiores
+        indicam que os processos ficam mais lentos quando rodam juntos, por
+        exemplo porque disputam a memória.
+\end{itemize}
+A biblioteca não altera os tempos: a versão da IA com $N = 4096$ e $P = 20$
+levou \SI{5,09}{s} com e sem ela.
+
+% ===========================================================================
+\section{Versão gerada pela IA}
+\label{sec:ia}
+
+A versão paralela foi gerada pela ferramenta Gemini Hydrogen 4, pela
+interface web, em 16/12/2026. O prompt completo e a resposta estão no arquivo
+\codigo{prompts.txt}. Junto com o código sequencial, o prompt informou:
+\begin{itemize}
+  \item o objetivo: menor tempo e boa escalabilidade, em um ou mais nós de 20
+        núcleos ligados por TCP;
+  \item os tamanhos e números de processos dos testes;
+  \item o comando de compilação;
+  \item regras de corretude: mesma interface, mesmo resultado, todas as
+        células em todos os passos;
+  \item restrições: só MPI, com um processo por núcleo;
+  \item a forma de medir o tempo.
+\end{itemize}
+O código gerado foi usado sem alterações.
+
+A estratégia da IA, conforme o código e a explicação que o acompanha:
+
+\begin{enumerate}
+  \item \textbf{Decomposição 1D por linhas.} As $N-2$ linhas internas são
+        divididas entre os processos com diferença máxima de uma linha. Cada
+        processo guarda suas linhas mais uma linha fantasma acima e outra
+        abaixo. Como a malha é armazenada por linhas, as linhas trocadas são
+        contíguas na memória e não precisam ser empacotadas. Processos sem
+        linhas (quando $P > N-2$) ficam ociosos.
+  \item \textbf{Sobreposição de comunicação e cálculo.} A cada passo:
+        \begin{itemize}
+          \item o processo inicia a troca das linhas de fronteira com
+                \codigo{MPI\_Irecv} e \codigo{MPI\_Isend};
+          \item calcula as linhas internas da sua faixa, que não dependem dos
+                vizinhos;
+          \item espera as mensagens (\codigo{MPI\_Waitall});
+          \item por fim, calcula as duas linhas de fronteira.
+        \end{itemize}
+  \item \textbf{Vetorização.} As malhas são vetores alinhados em 64 bytes,
+        acessados por ponteiros \codigo{\_\_restrict\_\_}, o que permite ao
+        compilador usar instruções AVX2. As três malhas ($u^{t-1}$, $u^t$ e
+        $u^{t+1}$) trocam de papel por rotação de ponteiros, sem cópia.
+  \item \textbf{Coletivas fora do laço.} O tempo máximo e as somas de
+        conferência são reduzidos com \codigo{MPI\_Reduce}, e a malha final é
+        reunida com \codigo{MPI\_Gatherv}. Tudo isso acontece depois do laço de
+        tempo; dentro dele há apenas comunicação entre vizinhos.
+\end{enumerate}
+
+São decisões adequadas, e a versão é correta (as malhas finais são
+idênticas às do sequencial). Com um processo, ela é tão rápida quanto o
+sequencial: com $N = 8192$, leva \SI{185,2}{s}, contra \SI{187,8}{s} do
+sequencial, e a diferença fica abaixo de 5\% em todos os tamanhos
+(Tabela~\ref{tab:tempos1no}). A única falha encontrada no
+código foi um detalhe sem efeito nos testes: os deslocamentos passados ao
+\codigo{MPI\_Gatherv} são inteiros de 32 bits e transbordariam para
+$N > 46340$. O ponto fraco está nas premissas, e não no código. A explicação
+da IA trata a latência do TCP como o principal problema e não considera o
+tráfego de memória do próprio cálculo, que é o fator dominante
+(Seção~\ref{sec:gargalos}).
+
+% ===========================================================================
+\section{Gargalos da versão da IA}
+\label{sec:gargalos}
+
+Antes de otimizar, a versão da IA foi medida com a biblioteca de perfil em
+todas as configurações, com 2 repetições: um job de 1 nó, um de 2 nós e um de
+3 nós. Os números desta seção vêm dessas execuções de diagnóstico.
+
+\subsection{Banda de memória}
+\label{sec:banda}
+
+A Tabela~\ref{tab:diag1no} mostra a versão da IA em um nó para o menor e o
+maior tamanho. Com $N = 8192$:
+\begin{itemize}
+  \item o speedup é quase linear até 4 processos, mas para em cerca de 9 a
+        partir de 16;
+  \item com 20 processos, o tempo em MPI é só 7,6\% do total, então a
+        comunicação não explica a parada;
+  \item a inflação do cálculo sobe de 0,93 ($P = 4$) para 2,04 ($P = 20$):
+        cada processo leva o dobro do tempo para calcular a sua parte quando
+        os 20 rodam juntos.
+\end{itemize}
+
+\begin{table}[ht]
+  \centering
+  \caption{Diagnóstico da versão da IA em um nó (média de 2 execuções).
+    \%MPI: fração do tempo dentro de chamadas MPI, na média dos processos.}
+  \label{tab:diag1no}
+  \begin{tabular}{r rrrr c rrrr}
+    \toprule
+    & \multicolumn{4}{c}{$N = 1024$} && \multicolumn{4}{c}{$N = 8192$} \\
+    \cmidrule{2-5} \cmidrule{7-10}
+    $P$ & Tempo (s) & $S$ & \%MPI & Inflação && Tempo (s) & $S$ & \%MPI & Inflação \\
+    \midrule
+     1 & 1,603 &  1,04 &  0,0 & 0,96 && 186,87 & 1,01 & 0,0 & 0,99 \\
+     2 & 0,670 &  2,48 &  4,3 & 0,77 &&  88,23 & 2,14 & 1,2 & 0,92 \\
+     4 & 0,377 &  4,41 & 12,9 & 0,79 &&  44,41 & 4,24 & 1,0 & 0,93 \\
+     8 & 0,212 &  7,84 & 21,7 & 0,80 &&  25,85 & 7,29 & 2,1 & 1,07 \\
+    16 & 0,126 & 13,17 & 34,8 & 0,79 &&  20,54 & 9,18 & 3,9 & 1,67 \\
+    20 & 0,116 & 14,37 & 41,8 & 0,80 &&  20,84 & 9,04 & 7,6 & 2,04 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A causa é a banda de memória. Com 32 bytes por célula a cada passo, a versão
+sequencial puxa cerca de \SI{11}{GB/s} da memória, que é o que um núcleo
+sozinho consegue. Com 16 ou 20 processos, a versão da IA chega a cerca de
+\SI{103}{GB/s}, que é o máximo do nó. O speedup máximo é, então, a razão entre
+as duas bandas: $103/11 \approx 9$, exatamente onde a curva para. Acrescentar
+núcleos não acrescenta banda.
+
+O teste mais direto dessa explicação é manter $P = 20$ e espalhar os processos
+por dois nós, com 10 por nó. O número de processos e a comunicação são os
+mesmos, mas a banda de memória disponível dobra. Com $N = 8192$, o tempo cai
+de \SI{20,8}{s} para \SI{11,95}{s}, e a inflação do cálculo cai de 2,04 para
+1,21.
+
+\subsection{Cache}
+
+Com $N = 1024$, as três malhas (\SI{25}{MB}) cabem praticamente na cache L3. A
+inflação fica em 0,8, ou seja, cada processo calcula mais rápido que o
+sequencial. O fator limitante passa a ser a comunicação, que chega a 42\% do
+tempo com 20 processos.
+
+O caso $N = 2048$ está na fronteira. Em um nó, as malhas não cabem na cache, e
+o speedup para em 8,6, como nos tamanhos maiores. Em dois ou três nós, a parte
+de cada processador cabe na sua L3 (\SI{25}{MB} por processador em 2 nós), e a
+eficiência passa de 1: 1,06 com 2 nós e 20 processos, e 1,03 com 3 nós e 30
+processos.
+
+\subsection{Comunicação entre nós}
+\label{sec:rede}
+
+A Tabela~\ref{tab:diagnos} mostra o tempo com 20 processos por nó. Com malhas
+grandes, cada nó adicional acrescenta a sua banda de memória: com $N = 8192$,
+2 nós são 1,99 vez mais rápidos que um, e 3 nós, 2,96 vezes. Com malhas
+pequenas, o tempo para de cair, ou até aumenta. Com $N = 1024$, um nó é o mais
+rápido.
+
+\begin{table}[ht]
+  \centering
+  \caption{Versão da IA com 20 processos por nó (diagnóstico, média de 2
+    execuções).}
+  \label{tab:diagnos}
+  \begin{tabular}{rrrr}
+    \toprule
+    $N$ & 1 nó ($P=20$) & 2 nós ($P=40$) & 3 nós ($P=60$) \\
+    \midrule
+    1024 &  0,116~s &  0,213~s &  0,233~s \\
+    2048 &  1,279~s &  0,354~s &  0,347~s \\
+    4096 &  5,090~s &  2,578~s &  1,754~s \\
+    8192 & 20,844~s & 10,489~s &  7,048~s \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Com $N = 1024$ em 3 nós, cada processo calcula por 26 a \SI{46}{\micro s} a
+cada passo ($P = 60$ e $P = 30$), mas o passo inteiro dura de 220 a
+\SI{230}{\micro s}. Todos os
+processos passam de 67\% a 77\% do tempo esperando, e não só os que ficam na
+divisa entre dois nós. Isso acontece porque cada passo depende do passo
+anterior dos vizinhos. O atraso de uma troca entre nós se propaga pela cadeia
+de processos, um vizinho por passo, e em poucos passos o programa inteiro anda
+no ritmo da troca mais lenta. A Seção~\ref{sec:mk2} mostra que o custo dessa
+troca vem mais do volume de dados do que da latência.
+
+\subsection{Outros fatores}
+
+O enunciado pede que se investiguem outros fatores além dos já discutidos. Na
+versão da IA, eles têm peso pequeno:
+
+\begin{itemize}
+  \item \textbf{Volume e frequência de comunicação.} A cada passo, cada
+        processo troca uma linha ($8N$ bytes) com cada vizinho. Com malhas
+        grandes, isso é menos de 10\% do tempo. Só pesa com malhas pequenas em
+        vários nós (Seção~\ref{sec:rede}).
+  \item \textbf{Distribuição de dados.} A decomposição 1D é contígua e
+        balanceada, com no máximo uma linha de diferença entre processos, e
+        cada processo tem no máximo 2 vizinhos.
+  \item \textbf{Balanceamento de carga.} Em um nó, o desbalanceamento do
+        cálculo fica entre 1,00 e 1,07. A única assimetria visível é que os
+        processos do segundo processador calculam cerca de 2\% mais devagar, e
+        seus vizinhos esperam por eles.
+  \item \textbf{Sincronização.} Não há barreira nem coletiva dentro do laço. A
+        única sincronização é a espera pelas linhas dos vizinhos, que
+        transmite os atrasos ao longo da cadeia de processos.
+  \item \textbf{Granularidade.} Com $N = 1024$ e $P = 60$, cada processo tem
+        cerca de 17 linhas e calcula por cerca de \SI{26}{\micro s} a cada
+        passo, muito menos que o custo de uma troca entre nós. A sobreposição
+        da IA não tem o que esconder.
+  \item \textbf{Operações coletivas.} Só aparecem fora do laço medido
+        (redução do tempo e das somas, e coleta da malha final) e não afetam o
+        tempo.
+\end{itemize}
+
+% ===========================================================================
+\section{Otimizações}
+\label{sec:otimizacoes}
+
+A versão otimizada parte de uma cópia da versão da IA e muda uma coisa por
+vez, medindo cada etapa. As regras são as mesmas que a IA recebeu: mesma
+interface, mesmo resultado bit a bit, todas as células em todos os passos, só
+MPI, com um processo por núcleo.
+
+\subsection{Etapa 1 (\mkum): atualização no lugar, com duas malhas}
+\label{sec:mk1}
+
+Pela Equação~\eqref{eq:atualizacao}, $u^{t-1}$ é lido apenas na própria célula
+$(i,j)$ que vai ser escrita, e nenhuma outra célula precisa desse valor.
+Portanto, $u^{t+1}_{i,j}$ pode ser gravado por cima de $u^{t-1}_{i,j}$, e a
+terceira malha deixa de existir. Depois de cada passo, os ponteiros das duas
+malhas trocam de papel.
+
+A mudança é segura mesmo com a sobreposição de comunicação herdada da IA:
+\begin{itemize}
+  \item durante um passo, $u^t$ só é lido. As mensagens enviadas saem de
+        $u^t$, e as recebidas vão para as linhas fantasmas de $u^t$, que só
+        são lidas depois do \codigo{MPI\_Waitall};
+  \item as bordas globais nunca são escritas, então continuam zeradas nas duas
+        malhas.
+\end{itemize}
+A conta feita em cada célula é a mesma, então o resultado é idêntico bit a bit.
+
+O efeito esperado vem do tráfego de memória:
+\begin{itemize}
+  \item a célula passa a mover 24 bytes por passo em vez de 32: ainda é
+        preciso ler $u^t$ e $u^{t-1}$, mas a escrita vai para uma linha de
+        cache que acabou de ser lida, sem a leitura extra do
+        \emph{write-allocate};
+  \item a memória ocupada cai um terço.
+\end{itemize}
+Onde a banda de memória é o limite, o tempo deveria cair cerca de 25\%, e a
+otimização não tem efeito sobre a comunicação.
+
+Um teste com 2 repetições confirmou a previsão (Tabela~\ref{tab:mk1}): a
+\mkum{} levou de 22\% a 26\% menos tempo que a versão da IA, em todas as
+configurações com $N \ge 4096$ em um nó. Supondo 32 bytes por célula para a IA
+e 24 para a \mkum, a banda efetiva das duas é praticamente a mesma em cada
+configuração: cerca de \SI{48}{GB/s} com 4 processos e cerca de
+\SI{100}{GB/s} com 16 ou 20. As duas usam a memória no mesmo ritmo, e a
+\mkum{} termina antes porque precisa de menos bytes.
+
+\begin{table}[ht]
+  \centering
+  \caption{Teste da etapa 1 em um nó (média de 2 execuções). A banda efetiva
+    supõe 32 bytes por célula a cada passo na versão da IA e 24 na \mkum.
+    O caso $N = 4096$ com $P = 4$ ficou de fora: em uma das duas execuções, um
+    único processo calculou 85\% mais devagar que os outros, por interferência
+    no nó, e o mesmo caso já tinha oscilado no diagnóstico da IA.}
+  \label{tab:mk1}
+  \begin{tabular}{rr rr r rr}
+    \toprule
+    & & \multicolumn{2}{c}{Tempo (s)} & & \multicolumn{2}{c}{Banda efetiva (GB/s)} \\
+    \cmidrule{3-4} \cmidrule{6-7}
+    $N$ & $P$ & IA & \mkum & Ganho & IA & \mkum \\
+    \midrule
+    4096 &  8 &  6,27 &  4,87 & 1,29 &  86 &  83 \\
+    4096 & 16 &  5,13 &  3,96 & 1,30 & 104 & 102 \\
+    4096 & 20 &  5,16 &  3,92 & 1,32 & 104 & 103 \\
+    8192 &  4 & 44,80 & 33,69 & 1,33 &  48 &  48 \\
+    8192 &  8 & 25,66 & 19,39 & 1,32 &  84 &  83 \\
+    8192 & 16 & 21,10 & 16,28 & 1,30 & 102 &  99 \\
+    8192 & 20 & 21,30 & 15,76 & 1,35 & 101 & 102 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Etapa 2 (\mkdois): halo profundo, testada e descartada}
+\label{sec:mk2}
+
+A segunda etapa atacava o caso de malhas pequenas em vários nós, em que o
+diagnóstico apontava a troca entre nós como limite. Na época, a interpretação
+era que o custo de cerca de \SI{200}{\micro s} por passo vinha da latência
+do TCP.
+
+\paragraph{A técnica.} O halo profundo funciona assim:
+\begin{itemize}
+  \item cada processo guarda $K$ linhas fantasmas de cada lado, das duas
+        malhas;
+  \item as linhas são trocadas só uma vez a cada $K$ passos, numa única
+        mensagem por vizinho;
+  \item entre as trocas, cada processo recalcula por conta própria as linhas
+        da sobreposição, e a região válida diminui uma linha de cada lado por
+        passo;
+  \item o número de mensagens cai $K$ vezes, e o preço é cálculo repetido,
+        cerca de $K-1$ linhas extras por passo;
+  \item $K$ é escolhido pelo número de linhas de cada processo: 1, 2, 4 ou 8.
+        Para os testes, $K$ também pode ser fixado por um quarto argumento
+        opcional.
+\end{itemize}
+O resultado continuou idêntico bit a bit ao sequencial.
+
+\paragraph{Resultado.} A \mkdois{} foi mais lenta que a \mkum{} em quase todos
+os casos, inclusive nos que ela devia melhorar:
+
+\begin{table}[ht]
+  \centering
+  \caption{Teste da etapa 2 (média de 2 execuções).}
+  \label{tab:mk2}
+  \begin{tabular}{lrr rrr}
+    \toprule
+    Nós & $N$ & $P$ & IA & \mkum & \mkdois \\
+    \midrule
+    3 & 1024 & 30 & 0,230~s & 0,230~s & 0,295~s \\
+    3 & 1024 & 60 & 0,236~s & 0,234~s & 0,303~s \\
+    3 & 2048 & 30 & 0,357~s & 0,345~s & 0,730~s \\
+    3 & 2048 & 60 & 0,341~s & 0,342~s & 0,569~s \\
+    \midrule
+    1 & 1024 & 20 & -- & 0,113~s & 0,107~s \\
+    1 & 4096 & 20 & -- & 3,81~s  & 4,10~s \\
+    1 & 8192 & 20 & -- & 15,46~s & 16,00~s \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Por que não funcionou.} A hipótese de que a troca entre nós era
+limitada pela latência estava só meio certa. Com os tempos em MPI medidos
+pela biblioteca de perfil, o custo de uma troca entre nós se ajusta bem a
+\begin{equation}
+  T_{\text{troca}} \approx \alpha + \frac{b}{\beta},
+  \qquad \alpha \approx \SI{100}{\micro s}, \quad \beta \approx \SI{150}{MB/s},
+  \label{eq:rede}
+\end{equation}
+em que $b$ é o número de bytes que passam pelo nó do meio, que tem duas
+divisas. Nos quatro casos da \mkdois{} em 3 nós, as mensagens vão de 32 a
+\SI{256}{KiB}, e o modelo prevê o tempo em MPI por bloco de $K$ passos com
+erro de até 10\%. Com $N = 1024$, a parte fixa $\alpha$ é cerca de metade do
+custo de uma troca. Com $N = 2048$, a transferência dos bytes já domina.
+
+\paragraph{As três perdas.}
+\begin{itemize}
+  \item \textbf{Dobro de bytes.} O halo profundo precisa das linhas de dois
+        instantes de tempo ($u^t$ e $u^{t-1}$), enquanto a troca simples manda
+        só $u^t$. Ele economiza a parte fixa $\alpha$ em $K-1$ de cada $K$
+        passos, mas dobra a parte proporcional aos bytes. Nesta rede, isso não
+        compensa.
+  \item \textbf{Fim da sobreposição.} Na \mkdois, a espera vem logo depois do
+        envio. Na \mkum, parte da transferência acontece enquanto o processo
+        calcula o interior da faixa. Por isso, com $N = 2048$, a \mkum{} gasta
+        menos tempo em MPI do que a Equação~\eqref{eq:rede} prevê.
+  \item \textbf{Trabalho extra em um nó.} O cálculo repetido e as cópias para
+        empacotar as mensagens custam de 3,5\% a 8\% com $N \ge 2048$. Só com
+        $N = 1024$, em que a comunicação ocupa cerca de 40\% do tempo mesmo
+        dentro do nó, a \mkdois{} ganha cerca de 5\%.
+\end{itemize}
+
+Por isso, a versão otimizada final é a \mkum. A lição também vale para a
+análise da IA: tanto a explicação da IA quanto o nosso primeiro diagnóstico
+trataram a rede entre os nós como limitada por latência, mas as medidas
+mostram que o volume de dados também pesa.
+
+\subsection{Alternativas descartadas}
+\label{sec:alternativas}
+
+\begin{itemize}
+  \item \textbf{Decomposição 2D.} Reduz o volume de comunicação por processo,
+        mas o volume não é o limite em um nó. Entre nós, a decomposição 1D já
+        troca o mínimo: cada divisa entre dois nós passa uma linha por passo
+        em cada sentido. Em troca, a 2D dobraria o número de mensagens por
+        passo (4 vizinhos) e exigiria empacotar colunas, que não são
+        contíguas.
+  \item \textbf{Melhorar a sobreposição.} Onde a comunicação pesa ($N = 1024$
+        em vários nós), o cálculo de cada passo (26 a \SI{46}{\micro s}) é
+        curto demais para esconder uma troca de cerca de
+        \SI{200}{\micro s}.
+  \item \textbf{Bloqueio temporal.} Calcular vários passos em blocos de linhas
+        que caibam na cache reduziria ainda mais o tráfego de memória, mas
+        exige halo profundo entre os processos, com o custo de rede visto
+        acima, e é bem mais difícil de implementar corretamente. Fica como
+        trabalho futuro.
+  \item \textbf{Precisão simples, pular regiões em zero, threads.} Mudariam o
+        resultado ou violariam as regras dadas à IA, e a comparação deixaria de
+        ser justa.
+\end{itemize}
+
+% ===========================================================================
+\section{Resultados}
+\label{sec:resultados}
+
+Esta seção usa os experimentos finais: 5 repetições de cada configuração da
+Seção~\ref{sec:metodologia}, com todas as versões no mesmo job.
+
+\subsection{Tempo de execução}
+\label{sec:tempo}
+
+\begin{table}[ht]
+  \centering
+  \caption{Tempo de execução em um nó, em segundos (média $\pm$ desvio padrão
+    de 5 execuções). Ganho: $G = T_{\text{IA}}/T_{\text{versão}}$, com as
+    médias. \dag: uma das 5 execuções teve um processo cerca de 1,7 vez mais
+    lento que os outros (Seção~\ref{sec:ruido}).}
+  \label{tab:tempos1no}
+  \incluirtabela{tempos_1no}{tabela de tempos em 1 nó}
+\end{table}
+
+A \mkum{} é mais rápida que a versão da IA em todas as 24 configurações de
+um nó. O tamanho da malha decide quanto ela ganha:
+\begin{itemize}
+  \item \textbf{$N \ge 4096$ (limitados pela memória).} O ganho fica entre
+        1,24 e 1,35, em torno da razão $32/24 = 1{,}33$ entre os bytes por
+        célula das duas versões. É o efeito previsto na Seção~\ref{sec:mk1}:
+        as duas usam a memória no mesmo ritmo, e a \mkum{} precisa de menos
+        bytes. A exceção é $N = 4096$ com $P = 4$ (1,05), puxada por duas
+        execuções perturbadas (\dag); com as medianas, o ganho é 1,41.
+  \item \textbf{$N = 2048$.} O ganho cresce com $P$ e chega a 1,59 com 20
+        processos, acima de 1,33. Cada processador guarda metade das malhas:
+        \SI{48}{MiB} na versão da IA e \SI{32}{MiB} na \mkum, para
+        \SI{25}{MiB} de L3. Com a área de trabalho menor, uma parte maior das
+        malhas da \mkum{} continua na cache de um passo para o seguinte. Com
+        20 processos, a inflação do cálculo é 2,04 na versão da IA, que
+        satura a banda do nó, e só 1,18 na \mkum, que ainda não satura.
+  \item \textbf{$N = 1024$.} Com $P = 1$, o ganho é 1,41: as duas malhas da
+        \mkum{} (\SI{17}{MB}) cabem na L3, e as três da IA (\SI{25}{MB}) não
+        cabem inteiras. Com 2 ou mais processos, as malhas se dividem entre
+        os dois processadores e cabem na L3 nas duas versões. O tráfego de
+        memória deixa de pesar, a comunicação chega a 40\% do tempo
+        (Figura~\ref{fig:perfil}), e o ganho cai para 1,02 com 20 processos.
+\end{itemize}
+O desvio padrão fica abaixo de 2\% da média em 64 das 76 configurações de
+um nó e abaixo de 5\% em 70. As maiores variações, marcadas com \dag, são
+discutidas na Seção~\ref{sec:ruido}.
+
+\subsection{Speedup e eficiência}
+
+\begin{figure}[ht]
+  \centering
+  \incluirfigura{speedup_1no}{\textwidth}{speedup em 1 nó, um gráfico por $N$}
+  \caption{Speedup em relação à versão sequencial, em um nó. A linha
+    tracejada é o speedup ideal.}
+  \label{fig:speedup}
+\end{figure}
+
+Nas malhas que não cabem na cache ($N \ge 2048$), a versão da IA para em
+um speedup de 8,3 a 9,0, e a \mkum{} chega a 11,0 ($N = 4096$), 12,0
+($N = 8192$) e 13,7 ($N = 2048$). As curvas das duas otimizadas quase se
+sobrepõem em um nó, porque a \mkdois{} só muda a comunicação, que aqui é
+pequena. A \mkum{} já começa acima de 1 com $P = 1$ (1,31 a 1,48), porque o
+speedup é medido contra o sequencial, que usa três malhas. Por isso, a
+eficiência da \mkum{} passa de 1 com poucos processos e cai para 0,55 a
+0,60 com 20, contra 0,42 a 0,45 da versão da IA ($N \ge 4096$).
+
+Com $N = 1024$, as três versões ficam perto do ideal até 8 processos e
+chegam a 15 ou 16 com 20, porque a malha cabe na cache. A perda que resta
+vem da comunicação.
+
+\subsection{Ganho da versão otimizada sobre a da IA}
+
+\begin{figure}[ht]
+  \centering
+  \incluirfigura{ganho}{\textwidth}{ganho $T_{\text{IA}}/T_{\text{otim}}$ por $N$, $P$ e número de nós}
+  \caption{Ganho $T_{\text{IA}}/T_{\text{versão}}$ da versão otimizada (\mkum)
+    e da tentativa descartada (\mkdois) sobre a versão da IA. Acima de 1, a
+    versão é mais rápida que a da IA. As barras de erro propagam o desvio
+    padrão dos dois tempos.}
+  \label{fig:ganho}
+\end{figure}
+
+Na Figura~\ref{fig:ganho}, a \mkum{} fica acima de 1 em todas as
+configurações, e o ganho se separa em três faixas, conforme o fator que
+limita cada caso:
+\begin{itemize}
+  \item \textbf{Limitados pela memória ($N \ge 4096$).} De 1,24 a 1,35, em um
+        e em dois nós, fora o caso perturbado com $N = 4096$ e $P = 4$. A razão
+        $32/24 = 1{,}33$ entre os bytes por célula é o ganho esperado quando
+        as duas versões usam a banda inteira.
+  \item \textbf{$N = 2048$.} De 1,35 a 1,59 em um nó, pelo efeito da cache
+        (Seção~\ref{sec:tempo}). Em dois nós, cai para 1,39 com 10
+        processos por nó e 1,18 com 20, porque a comunicação, que é igual
+        nas duas versões, passa a ocupar uma parte maior do tempo.
+  \item \textbf{$N = 1024$ com vários processos.} De 1,00 a 1,11: a malha
+        cabe na cache, e o tempo que resta é sobretudo comunicação.
+\end{itemize}
+A \mkdois{} acompanha a \mkum{} em um nó, ora um pouco acima (até 7\% mais
+rápida com $N = 1024$), ora um pouco abaixo (até 9\% mais lenta com
+$N = 2048$ e $P = 20$). Em dois nós, ela fica abaixo da própria versão da IA
+com $N \le 2048$ (ganho de 0,64 a 0,86), como no teste da etapa 2.
+
+\subsection{Vários nós}
+
+\begin{table}[ht]
+  \centering
+  \caption{Tempo em 1 e 2 nós, em segundos (média $\pm$ desvio padrão de 5
+    execuções). A distribuição indica nós $\times$ processos por nó, e o ganho
+    é $G = T_{\text{IA}}/T_{\text{versão}}$.}
+  \label{tab:tempos_nos}
+  \incluirtabela{tempos_nos}{tabela de tempos em 1 e 2 nós}
+\end{table}
+
+A Tabela~\ref{tab:tempos_nos} compara as distribuições em um e dois nós:
+\begin{itemize}
+  \item \textbf{Malhas grandes.} Com 20 processos por nó, o segundo nó
+        torna a execução de 1,94 a 2,00 vezes mais rápida com $N \ge 4096$,
+        nas duas versões. Cada nó traz a sua banda de memória, e a
+        comunicação continua pequena. Por isso, o ganho da \mkum{} sobre a
+        IA se mantém em dois nós (1,28 a 1,34). Com o mesmo $P = 20$,
+        espalhar os processos em dois nós ($2 \times 10$) já reduz o tempo
+        de 1,70 a 1,77 vez, como no diagnóstico (Seção~\ref{sec:banda}).
+  \item \textbf{$N = 2048$.} Passar de um para dois nós com 20 processos por
+        nó é superlinear: 3,65 vezes na versão da IA e 2,71 na \mkum. Em dois
+        nós, a parte de cada processador quase cabe na L3, e a vantagem que a
+        \mkum{} tinha na cache diminui. Mesmo assim, ela tem o maior speedup
+        medido, 37,1 sobre o sequencial com 40 processos (eficiência de 0,93),
+        contra 31,4 da versão da IA.
+  \item \textbf{$N = 1024$.} Dois nós são mais lentos que um nas três
+        versões (de 0,19 a \SI{0,27}{s}, contra 0,10 a \SI{0,11}{s} em um
+        nó), e a \mkum{} e a IA empatam. O tempo é dominado pela troca entre nós
+        (Seção~\ref{sec:rede}).
+\end{itemize}
+Os experimentos finais não incluem 3 nós, mas os dados de 3 nós do
+diagnóstico (Tabela~\ref{tab:diagnos}, só a versão da IA) mostram a mesma
+tendência: com $N = 8192$, o tempo cai 2,96 vezes em relação a um nó, e com
+$N \le 2048$ o terceiro nó não melhora o tempo. No teste da etapa 2 (Tabela~\ref{tab:mk2}), a \mkum{}
+e a IA empatam em 3 nós com $N = 1024$ e 2048.
+
+\subsection{Perfil de comunicação}
+
+\begin{figure}[ht]
+  \centering
+  \incluirfigura{perfil}{\textwidth}{fração do tempo em cálculo e em MPI}
+  \caption{Fração do tempo dentro de chamadas MPI, na média dos processos. O
+    restante é cálculo. Com $P = 1$ não há comunicação.}
+  \label{fig:perfil}
+\end{figure}
+
+A Figura~\ref{fig:perfil} separa os dois regimes:
+\begin{itemize}
+  \item \textbf{Em um nó, com $N \ge 4096$.} O tempo em MPI fica entre 1\% e
+        19\%. Os valores acima de 11\% coincidem com um processo mais lento
+        que os outros (desbalanceamento de 1,10 a 1,22,
+        Seção~\ref{sec:ruido}). O
+        limite é o cálculo, ou seja, a memória.
+  \item \textbf{Com $N = 1024$.} A fração cresce com $P$ e chega a 40\% com
+        20 processos em um nó, porque cada processo calcula pouco por passo.
+        Em dois nós, ela vai a 65\%--82\% nas três versões, quase toda
+        esperando pelos vizinhos.
+  \item \textbf{Comparação entre as versões.} A \mkum{} faz a mesma
+        comunicação que a IA e só encurta o cálculo, então a sua fração em
+        MPI é igual ou maior: com $N = 2048$ e $2 \times 20$, 51\% contra
+        36\%. É por isso que o ganho cai quando a comunicação domina: a parte
+        do tempo que a \mkum{} melhora encolhe. A \mkdois{} tem a maior
+        fração em dois nós (50\% a 79\% com $N \le 2048$), por causa do
+        dobro de bytes.
+\end{itemize}
+
+\subsection{Variabilidade das medidas}
+\label{sec:ruido}
+
+Das 500 execuções dos experimentos finais, 5 ficaram mais de 25\% acima da
+mediana da sua configuração (de 53\% a 78\%), todas no job de um nó:
+\mkum{} com $N = 2048$ e $P = 1$; \mkum{} e \mkdois{} com $N = 4096$ e
+$P = 4$ (três execuções); e \mkdois{} com $N = 4096$ e $P = 8$. O perfil
+mostra o mesmo padrão nas cinco: um único processo calcula cerca de 1,7 a
+1,8 vez mais devagar que os outros, e os demais esperam por ele na troca
+de bordas. O processo afetado muda de uma execução para outra, e as cinco
+ficaram espalhadas por mais de uma hora do job, sem relação com a versão.
+O mesmo sintoma já tinha aparecido com $N = 4096$ e $P = 4$ no diagnóstico
+e no teste da etapa 1. Ele também atinge a versão da IA, com atrasos menores
+(cerca de 15\%), que ficam abaixo do limite de 25\%.
+
+Como o código de cada processo é o mesmo, a causa está fora do programa.
+A hipótese mais provável é que parte da memória do processo tenha sido
+alocada no nó NUMA do outro processador. Um núcleo sozinho é limitado pela
+latência da memória, que é bem maior (tipicamente 1,5 vez ou mais) quando a
+página está no outro nó NUMA. O ambiente gravado não registra a ocupação de cada nó
+NUMA, então isso não pôde ser confirmado. Mantivemos essas execuções nas
+médias e nos desvios, como pede a metodologia, e indicamos as medianas no
+texto quando elas mudam a conclusão.
+
+% ===========================================================================
+\section{Discussão sobre escalabilidade}
+\label{sec:escalabilidade}
+
+\paragraph{Dentro de um nó.} Nas malhas que não cabem na cache, os processos
+começam a disputar a memória a partir de 8 processos, e com 16 o nó satura. O teto de speedup não
+vem do MPI. Na versão da IA, ele é a razão entre a banda do nó (cerca de
+\SI{100}{GB/s}) e a de um núcleo sozinho (cerca de \SI{11}{GB/s}), $\approx 9$:
+o máximo medido foi 9,0 ($N = 8192$, $P = 16$). A versão otimizada não muda
+esse formato, mas diminui o volume de bytes, e todos os tempos dos casos
+limitados por memória caem na mesma proporção. Como o sequencial continua
+com 32 bytes por célula, o teto da \mkum{} sobe para cerca de
+$9 \times 32/24 = 12$, e o máximo medido foi 12,0 ($N = 8192$, $P = 20$). Nesse
+ponto, a \mkum{} puxa \SI{103}{GB/s}, a mesma banda da versão da IA.
+
+\paragraph{Entre nós, com malhas grandes.} Cada nó acrescenta a sua banda de
+memória, e o tempo cai quase na proporção do número de nós, porque a
+comunicação continua pequena perto do cálculo. Com $N = 8192$ e 20 processos
+por nó, dois nós são 2,00 vezes mais rápidos que um na versão da IA e 1,98
+vez na \mkum. No diagnóstico, três nós chegaram a 2,96 vezes (versão da IA).
+Nessa faixa, 10 processos por nó já aproveitam boa parte da banda: em dois
+nós, dobrar para 20 processos por nó rende só de 12\% a 14\% com
+$N \ge 4096$. O maior speedup sobre o sequencial com $N = 8192$ é 23,8 na
+\mkum{} e 17,8 na versão da IA, ambos com $2 \times 20$ processos.
+
+\paragraph{Entre nós, com malhas pequenas.} O custo de uma troca entre nós
+(Equação~\eqref{eq:rede}) é fixo por passo e não diminui com mais processos.
+Com $N = 1024$, ele é maior que todo o cálculo de um passo, e acrescentar nós
+piora o tempo. A melhor configuração para malhas pequenas é usar um nó só.
+
+% ===========================================================================
+\section{Cenários em que a otimizada não supera a IA}
+
+\begin{itemize}
+  \item \textbf{Malhas pequenas em vários nós.} As duas versões fazem a mesma
+        comunicação, e o tempo é limitado pela rede. A redução do tráfego de
+        memória não muda nada, e os tempos empatam dentro do desvio padrão.
+        Com $N = 1024$ em dois nós, a \mkum{} leva $0{,}201 \pm 0{,}001$~s
+        com $2 \times 20$ processos, contra $0{,}200 \pm 0{,}002$~s da versão
+        da IA. O teste da etapa 2 mostrou o mesmo empate em 3 nós, também com
+        $N = 2048$ (Tabela~\ref{tab:mk2}). Com $N = 2048$ em dois nós, a
+        vantagem ainda existe, mas cai para 1,18 com 20 processos por nó.
+  \item \textbf{$N = 1024$ com muitos processos em um nó.} Com 16 e 20
+        processos, a \mkum{} ganha só 2\% a 3\%. A malha cabe na cache, a
+        comunicação ocupa cerca de 40\% do tempo, e a redução de bytes quase
+        não tem efeito. Nesse caso, a \mkdois, que troca menos mensagens, é
+        a mais rápida das três (\SI{0,104}{s} com 20 processos, contra
+        \SI{0,108}{s} da \mkum{} e \SI{0,110}{s} da IA). Dentro do nó, a
+        troca é feita pela memória compartilhada, e o custo fixo de cada
+        mensagem pesa mais que o volume, ao contrário da rede entre os nós.
+  \item \textbf{Halo profundo entre nós.} A tentativa de reduzir o número de
+        mensagens (Seção~\ref{sec:mk2}) ficou mais lenta que a própria versão
+        da IA com $N = 1024$ e 2048, tanto em 3 nós (teste da etapa 2) quanto
+        em 2 nós (ganho de 0,64 a 0,86 nos experimentos finais). Ela dobra
+        os bytes numa rede em que o volume pesa tanto quanto a latência.
+  \item \textbf{Médias puxadas por execuções perturbadas.} Com $N = 4096$ e
+        $P = 4$, e com $N = 2048$ e $P = 1$, o ganho pela média é só 1,05 e
+        1,12, porque algumas execuções da \mkum{} tiveram um processo
+        perturbado (Seção~\ref{sec:ruido}). Pelas medianas, o ganho é 1,41 e
+        1,24, em linha com os outros casos. Não é uma perda da otimização.
+\end{itemize}
+
+% ===========================================================================
+\section{Conclusões}
+\label{sec:conclusoes}
+
+A versão da IA é correta e bem estruturada, mas foi pensada para um problema
+diferente do real. Ela investe em esconder a latência da rede, enquanto o
+principal limite da aplicação é a banda de memória: a intensidade aritmética
+do stencil é cerca de 0,3 flop por byte, e a partir de 16 processos o nó
+inteiro fica saturado em cerca de \SI{100}{GB/s}.
+
+A otimização que funcionou atacou esse limite diretamente. Gravar o novo passo
+por cima do mais antigo elimina uma das três malhas e reduz o tráfego de 32
+para 24 bytes por célula. A versão otimizada fica de 1,24 a 1,35 vez mais
+rápida que a da IA nos casos limitados por memória ($N \ge 4096$, em um e em
+dois nós), e até 1,59 vez com $N = 2048$, em que a malha menor aproveita
+melhor a cache. O resultado continua idêntico bit a bit. Com $N = 8192$, o
+speedup máximo sobre o sequencial sobe de 9,0 para 12,0 em um nó, e de 17,8
+para 23,8 em dois nós. A tentativa de reduzir o número de mensagens com halo profundo mostrou
+que a rede entre os nós também é limitada pelo volume de dados, e não só pela
+latência, e por isso foi descartada.
+
+As medidas foram decisivas nas duas etapas. A etapa que funcionou veio do
+diagnóstico da banda de memória, e a que falhou veio de uma premissa sobre a
+rede que as medidas desmentiram.
+
+O limite da otimização também ficou claro. Ela não muda a comunicação, que
+na decomposição 1D já é mínima. Quando a troca entre nós domina, como com
+$N = 1024$ em vários nós, as duas versões empatam, e a melhor configuração é
+usar um nó só. Nos casos limitados pela memória, o próximo passo seria o
+bloqueio temporal (Seção~\ref{sec:alternativas}), que reaproveita a cache
+entre passos. Nos limitados pela rede, só uma rede mais rápida que o TCP
+disponível na Hype ajudaria.
+
+% ===========================================================================
+\appendix
+\section{Reprodução}
+
+Os passos para compilar, validar e reproduzir os experimentos estão no
+\codigo{README.md}. Em resumo:
+\begin{itemize}
+  \item \codigo{make} compila todas as versões;
+  \item \codigo{make valida} compara as versões MPI com a sequencial;
+  \item \codigo{slurm/experimentos.slurm} roda as medições, submetido com
+        \mbox{\codigo{sbatch -N 1}}, \mbox{\codigo{-N 2}} ou \mbox{\codigo{-N 3}};
+  \item \codigo{make relatorio} roda o script \codigo{scripts/analise.py},
+        que gera as tabelas e os gráficos da Seção~\ref{sec:resultados} a
+        partir de \codigo{dados/}, e depois compila este relatório.
+\end{itemize}
+Os dados brutos ficam em \codigo{dados/}. Cada arquivo CSV vem acompanhado de
+um \codigo{\_ambiente.txt} com a configuração do job, o resumo dos fontes, as
+versões do compilador e do MPI, a descrição da CPU e a posição dos processos.
+
+\end{document}

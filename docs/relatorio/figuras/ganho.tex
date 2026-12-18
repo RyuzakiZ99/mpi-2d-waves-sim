@@ -1,0 +1,49 @@
+% Gerado por scripts/analise.py a partir de dados/. Não editar à mão.
+
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 2,
+    horizontal sep=1.4cm, vertical sep=1.9cm},
+  base, width=0.5\linewidth, height=5.2cm,
+  xmin=0.3, xmax=9.2, ymin=0.4, ymax=1.8,
+  xtick={1,2,3,4,5,6,7.5,8.5},
+  xticklabels={1,2,4,8,16,20,20,40},
+  xlabel={$P$ (total de processos)},
+  ylabel={Ganho $T_{\text{IA}}/T_{\text{versão}}$},
+  unbounded coords=jump,
+  xmajorgrids=false,
+  clip=false,
+  ytick={0.4,0.6,...,1.8},
+]
+\nextgroupplot[title={$N = 1024$}, legend to name=legenda-ganho, legend columns=2, legend entries={\mkum,\mkdois}]
+\addplot[referencia, forget plot] coordinates {(0.3,1) (9.2,1)};
+\addplot[mkum, barras de erro] coordinates {(1,1.4073) +- (0,0.0534) (2,1.1139) +- (0,0.0046) (3,1.1048) +- (0,0.0415) (4,1.0859) +- (0,0.0143) (5,1.0254) +- (0,0.0136) (6,1.0194) +- (0,0.0130) (6.5,nan) +- (0,0.0000) (7.5,1.0397) +- (0,0.0533) (8.5,0.9970) +- (0,0.0126)};
+\addplot[mkdois, barras de erro] coordinates {(1,1.4092) +- (0,0.0527) (2,1.1253) +- (0,0.0052) (3,1.1289) +- (0,0.0451) (4,1.1141) +- (0,0.0074) (5,1.1027) +- (0,0.0285) (6,1.0671) +- (0,0.0085) (6.5,nan) +- (0,0.0000) (7.5,0.7229) +- (0,0.0180) (8.5,0.8607) +- (0,0.0304)};
+\draw[separador] (axis cs:6.75,0.4) -- (axis cs:6.75,1.8);
+\node[rotulo grupo] at (axis cs:3.5,1.8) {1 nó};
+\node[rotulo grupo] at (axis cs:8,1.8) {2 nós};
+\nextgroupplot[title={$N = 2048$}]
+\addplot[referencia, forget plot] coordinates {(0.3,1) (9.2,1)};
+\addplot[mkum, barras de erro] coordinates {(1,1.1170) +- (0,0.3022) (2,1.3513) +- (0,0.0142) (3,1.3646) +- (0,0.0133) (4,1.4476) +- (0,0.0202) (5,1.5776) +- (0,0.0070) (6,1.5917) +- (0,0.0183) (6.5,nan) +- (0,0.0000) (7.5,1.3872) +- (0,0.0613) (8.5,1.1829) +- (0,0.0190)};
+\addplot[mkdois, barras de erro] coordinates {(1,1.2565) +- (0,0.0793) (2,1.3545) +- (0,0.0203) (3,1.3373) +- (0,0.0197) (4,1.4007) +- (0,0.0153) (5,1.4953) +- (0,0.0162) (6,1.4598) +- (0,0.0341) (6.5,nan) +- (0,0.0000) (7.5,0.7904) +- (0,0.0353) (8.5,0.6383) +- (0,0.0123)};
+\draw[separador] (axis cs:6.75,0.4) -- (axis cs:6.75,1.8);
+\node[rotulo grupo] at (axis cs:3.5,1.8) {1 nó};
+\node[rotulo grupo] at (axis cs:8,1.8) {2 nós};
+\nextgroupplot[title={$N = 4096$}]
+\addplot[referencia, forget plot] coordinates {(0.3,1) (9.2,1)};
+\addplot[mkum, barras de erro] coordinates {(1,1.3202) +- (0,0.0175) (2,1.2993) +- (0,0.0172) (3,1.0480) +- (0,0.3489) (4,1.2950) +- (0,0.0096) (5,1.2973) +- (0,0.0176) (6,1.3214) +- (0,0.0115) (6.5,nan) +- (0,0.0000) (7.5,1.2826) +- (0,0.0119) (8.5,1.3023) +- (0,0.0137)};
+\addplot[mkdois, barras de erro] coordinates {(1,1.2880) +- (0,0.0239) (2,1.3056) +- (0,0.0258) (3,1.1892) +- (0,0.3611) (4,1.1503) +- (0,0.2487) (5,1.2474) +- (0,0.0232) (6,1.2381) +- (0,0.0104) (6.5,nan) +- (0,0.0000) (7.5,1.1162) +- (0,0.0055) (8.5,1.1414) +- (0,0.0124)};
+\draw[separador] (axis cs:6.75,0.4) -- (axis cs:6.75,1.8);
+\node[rotulo grupo] at (axis cs:3.5,1.8) {1 nó};
+\node[rotulo grupo] at (axis cs:8,1.8) {2 nós};
+\nextgroupplot[title={$N = 8192$}]
+\addplot[referencia, forget plot] coordinates {(0.3,1) (9.2,1)};
+\addplot[mkum, barras de erro] coordinates {(1,1.3217) +- (0,0.0245) (2,1.3265) +- (0,0.0232) (3,1.3301) +- (0,0.0144) (4,1.3265) +- (0,0.0065) (5,1.2389) +- (0,0.0403) (6,1.3490) +- (0,0.0147) (6.5,nan) +- (0,0.0000) (7.5,1.3235) +- (0,0.0189) (8.5,1.3374) +- (0,0.0196)};
+\addplot[mkdois, barras de erro] coordinates {(1,1.3251) +- (0,0.0305) (2,1.3181) +- (0,0.0229) (3,1.3200) +- (0,0.0124) (4,1.3026) +- (0,0.0037) (5,1.2096) +- (0,0.0154) (6,1.3120) +- (0,0.0111) (6.5,nan) +- (0,0.0000) (7.5,1.2220) +- (0,0.0172) (8.5,1.2317) +- (0,0.0130)};
+\draw[separador] (axis cs:6.75,0.4) -- (axis cs:6.75,1.8);
+\node[rotulo grupo] at (axis cs:3.5,1.8) {1 nó};
+\node[rotulo grupo] at (axis cs:8,1.8) {2 nós};
+\end{groupplot}
+\end{tikzpicture}
+
+\smallskip
+\ref{legenda-ganho}

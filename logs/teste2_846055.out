@@ -1,0 +1,24 @@
+mkdir -p exe/job_846055
+gcc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846055/seq src/seq_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846055/mpi_ia src/mpi_ia_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846055/mpi_opt_mk1 src/mpi_opt_mk1_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846055/mpi_opt_mk2 src/mpi_opt_mk2_2d_waves_sim.c -lm
+mpicc -shared -fPIC -O2 -Wall -Wextra -o exe/job_846055/libperfil_mpi.so scripts/perfil_mpi.c
+16 execuções: 8 configurações x 2 repetições, em 1 nó(s): hype1
+[1/16] mpi_opt_mk1 N=2048  P=20  bind=socket rep=1: 0.832357 s
+[2/16] mpi_opt_mk2 N=8192  P=20  bind=socket rep=1: 15.983248 s
+[3/16] mpi_opt_mk2 N=4096  P=20  bind=socket rep=1: 4.082186 s
+[4/16] mpi_opt_mk2 N=1024  P=20  bind=socket rep=1: 0.107363 s
+[5/16] mpi_opt_mk1 N=8192  P=20  bind=socket rep=1: 15.496859 s
+[6/16] mpi_opt_mk2 N=2048  P=20  bind=socket rep=1: 0.888832 s
+[7/16] mpi_opt_mk1 N=4096  P=20  bind=socket rep=1: 3.800549 s
+[8/16] mpi_opt_mk1 N=1024  P=20  bind=socket rep=1: 0.115227 s
+[9/16] mpi_opt_mk1 N=4096  P=20  bind=socket rep=2: 3.809679 s
+[10/16] mpi_opt_mk2 N=8192  P=20  bind=socket rep=2: 16.018610 s
+[11/16] mpi_opt_mk2 N=4096  P=20  bind=socket rep=2: 4.112803 s
+[12/16] mpi_opt_mk2 N=1024  P=20  bind=socket rep=2: 0.106776 s
+[13/16] mpi_opt_mk1 N=8192  P=20  bind=socket rep=2: 15.416407 s
+[14/16] mpi_opt_mk2 N=2048  P=20  bind=socket rep=2: 0.865187 s
+[15/16] mpi_opt_mk1 N=1024  P=20  bind=socket rep=2: 0.111233 s
+[16/16] mpi_opt_mk1 N=2048  P=20  bind=socket rep=2: 0.813587 s
+Fim: 16 de 16 execuções gravadas em dados/teste2_1nos_846055.csv

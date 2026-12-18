@@ -1,0 +1,32 @@
+mkdir -p exe/job_846054
+gcc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846054/seq src/seq_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846054/mpi_ia src/mpi_ia_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846054/mpi_opt_mk1 src/mpi_opt_mk1_2d_waves_sim.c -lm
+mpicc -O3 -march=native -std=gnu11 -Wall -Wextra -o exe/job_846054/mpi_opt_mk2 src/mpi_opt_mk2_2d_waves_sim.c -lm
+mpicc -shared -fPIC -O2 -Wall -Wextra -o exe/job_846054/libperfil_mpi.so scripts/perfil_mpi.c
+24 execuções: 12 configurações x 2 repetições, em 3 nó(s): hype1 hype3 hype5
+[1/24] mpi_ia  N=1024  P=60  bind=socket rep=1: 0.240019 s
+[2/24] mpi_opt_mk1 N=1024  P=60  bind=socket rep=1: 0.239361 s
+[3/24] mpi_ia  N=2048  P=30  bind=socket rep=1: 0.359490 s
+[4/24] mpi_opt_mk1 N=1024  P=30  bind=socket rep=1: 0.222045 s
+[5/24] mpi_ia  N=1024  P=30  bind=socket rep=1: 0.234948 s
+[6/24] mpi_opt_mk2 N=2048  P=60  bind=socket rep=1: 0.568831 s
+[7/24] mpi_opt_mk1 N=2048  P=30  bind=socket rep=1: 0.343259 s
+[8/24] mpi_opt_mk1 N=2048  P=60  bind=socket rep=1: 0.333885 s
+[9/24] mpi_opt_mk2 N=2048  P=30  bind=socket rep=1: 0.736216 s
+[10/24] mpi_opt_mk2 N=1024  P=60  bind=socket rep=1: 0.301372 s
+[11/24] mpi_opt_mk2 N=1024  P=30  bind=socket rep=1: 0.304184 s
+[12/24] mpi_ia  N=2048  P=60  bind=socket rep=1: 0.343562 s
+[13/24] mpi_ia  N=2048  P=30  bind=socket rep=2: 0.355229 s
+[14/24] mpi_opt_mk1 N=1024  P=60  bind=socket rep=2: 0.228854 s
+[15/24] mpi_ia  N=1024  P=30  bind=socket rep=2: 0.225588 s
+[16/24] mpi_opt_mk1 N=1024  P=30  bind=socket rep=2: 0.237295 s
+[17/24] mpi_opt_mk1 N=2048  P=30  bind=socket rep=2: 0.346068 s
+[18/24] mpi_opt_mk2 N=2048  P=60  bind=socket rep=2: 0.569874 s
+[19/24] mpi_ia  N=2048  P=60  bind=socket rep=2: 0.338550 s
+[20/24] mpi_opt_mk1 N=2048  P=60  bind=socket rep=2: 0.349990 s
+[21/24] mpi_opt_mk2 N=2048  P=30  bind=socket rep=2: 0.723009 s
+[22/24] mpi_opt_mk2 N=1024  P=60  bind=socket rep=2: 0.304320 s
+[23/24] mpi_opt_mk2 N=1024  P=30  bind=socket rep=2: 0.286097 s
+[24/24] mpi_ia  N=1024  P=60  bind=socket rep=2: 0.231750 s
+Fim: 24 de 24 execuções gravadas em dados/teste2_3nos_846054.csv
